@@ -73,6 +73,7 @@ function render(){
  visible.push([dep,{pts:[[a,c],[e,f]],wall:[[face],[]],h:b.h}])
  }
  }}
+ for(let m of motos.near){let [u,y,d]=project(m.x,m.z,1);if(d>.45&&d<110&&u>-h*2/d&&u<w+h*2/d&&y>-h/d&&y<h+h/d)visible.push([d,{driver:m}])}
  for(let v of city.traffic){let [u,y,d]=project(v.x,v.z,1);if(d>.45&&d<86&&u>-h*2/d&&u<w+h*2/d&&y>-h/d&&y<h+h/d)visible.push([d,v])}
  for(let pole of poles){let [u,v,d]=project(pole.x,pole.z,4);if(d>.3&&d<112&&u>-500&&u<w+500)visible.push([d,pole])}
  for(let a of crowns){let [u,v,d]=project(a[0],a[1],a[2]);if(d>1&&d<215&&u>-h*7/d&&u<w+h*7/d&&v<h+h*9/d)visible.push([d,a])}
@@ -94,6 +95,7 @@ function render(){
  }
 continue}
  if(b.verts){path(b.verts);g.fillStyle=b.c;g.fill();g.strokeStyle=b.c;g.lineWidth=.55;g.stroke();continue}
+ if(b.driver){paintMoto(g,project,b.driver);continue}
  if(b.vehicle){canvasVehicle(g,project,b.vehicle);continue}
  if(b.ped){if(!crowd.cut||d>5)crowd.paint(b,g,project,h);continue}
  if(b.pole){

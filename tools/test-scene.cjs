@@ -12,7 +12,7 @@ require(process.cwd()+'/dist/kit.js')
 for(let N of ['RGBELoader','KTX2Loader','GLTFLoader'])GeoKit[N].prototype.load=()=>{}
 let code=fs.readFileSync('dist/index.html','utf8').split('<script src="').slice(1).map(q=>q.split('"')[0]).filter(f=>!['kit.js','three.js'].includes(f)).map(n=>fs.readFileSync('dist/'+n,'utf8')).join('\n')
 const R={isWebGLRenderer:true,extensions:{has:()=>true},capabilities:{isWebGL2:true},shadowMap:{},domElement:{},getDrawingBufferSize:v=>v.set(800,450),setRenderTarget(){},render(s,c){s.updateMatrixWorld()}}
-const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {health,solid,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
+const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {motos,voices,health,solid,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
 setImmediate(()=>{
  console.log(test.city.traffic.length,test.S.children.length,test.crowd.all.length)
  assert.equal(test.city.traffic.length,1609)
@@ -50,5 +50,18 @@ setImmediate(()=>{
  assert.equal(test.health.hp,100)
  assert.equal(test.play.level,1)
  assert(test.crowd.aim)
- console.log('Scene and crash recovery OK')
+ test.play.escape();click('home');click('levels');click('pick5');click('start')
+ const m=test.motos.fleet.reduce((a,b)=>Math.hypot(a.x,a.z-39)<Math.hypot(b.x,b.z-39)?a:b)
+ const lead=test.motos.lead(m)
+ test.p.set(lead.x,9,lead.z)
+ test.fire()
+ for(let i=1;i<=23;i++)test.frame(start+6620+i*33)
+ assert(m.hold>0 && m.stain>0)
+ assert.equal(test.voices.actor,m)
+ const x=m.x,z=m.z
+ test.motos.update(1)
+ assert.equal(m.x,x);assert.equal(m.z,z)
+ test.motos.update(3.2)
+ assert(Math.hypot(m.x-x,m.z-z)>1)
+ console.log('Scene, crash recovery and moving taxi impact OK')
 })

@@ -51,6 +51,7 @@ function district(){
     }
    }
   }
+  motos.validate()
  }).catch(()=>failed++)
  const frustum=new T.Frustum(),vp=new T.Matrix4()
  function update(){
