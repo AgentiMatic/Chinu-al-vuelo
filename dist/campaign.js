@@ -97,7 +97,12 @@ function campaign(){
   if(!active||ending)return
   paused=true;voices.pause()
   let details=run.level===10?'<div class="cards">'+goals(run).slice(0,9).map((v,i)=>'<div class="award">'+challenges[i][0]+' · '+Math.min(i===6?run.best:v,challenges[i][2])+'/'+challenges[i][2]+'</div>').join('')+'</div>':''
-  show('pause','<div class="sheet '+(details?'':'intro')+'"><div class="eyebrow">En pausa</div><h2>'+(run.level?challenges[run.level-1][0]:'Vuelo libre')+'</h2>'+details+'<p>'+(run.level?hints[run.level-1]:'Explora el mapa sin límite de tiempo.')+'</p><br><div class="actions">'+voices.controls()+btn('resume','Continuar'+icon('arrow'),'gold')+btn('again',run.level?'Reiniciar nivel':'Volver al parque')+btn('home','Salir al menú')+'</div></div>')
+  show('pause','<div class="sheet '+(details?'':'intro')+'"><div class="eyebrow">En pausa</div><h2>'+(run.level?challenges[run.level-1][0]:'Vuelo libre')+'</h2>'+details+'<p>'+(run.level?hints[run.level-1]:'Explora el mapa sin límite de tiempo.')+'</p><p>Vida · '+health.hp+'/100 · '+health.hits+' golpes</p><p>Los choques te frenan y bloquean el disparo. Para curarte, descansa en tierra o en un techo.</p><br><div class="actions">'+voices.controls()+btn('resume','Continuar'+icon('arrow'),'gold')+btn('again',run.level?'Reiniciar nivel':'Volver al parque')+btn('home','Salir al menú')+'</div></div>')
+ }
+ function crash(){
+  voices.stop();ending=true;finishAt=0;active=false;threat=null
+  alert.hidden=$('flip').hidden=true
+  sheet('result','¡Tremendo porrazo!', '<p>Te quedaste sin vida después de '+health.hits+' golpes. '+(run.level?'Vuelve a intentar el nivel '+run.level+'.':'Puedes volver a salir desde el parque.')+'</p><p>Frena antes de girar y suelta el descenso antes de aterrizar. Descansa dos segundos para empezar a recuperar vida.</p><div class="actions">'+btn('again',run.level?'Reintentar nivel':'Volver a volar','gold')+btn('home','Menú principal')+'</div>',run.level?'levels':'home',true)
  }
  function result(won){
   voices.stop();ending=true;finishAt=0;active=false
@@ -221,5 +226,5 @@ function campaign(){
   g.beginPath();g.arc(target.x,target.z,7,0,2*pi);g.fillStyle='#ffce3c';g.fill();g.lineWidth=2;g.strokeStyle='#243039';g.stroke()
  }
  home()
- return {escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
+ return {crash,get vulnerable(){return active&&!ending&&!page},escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
 }

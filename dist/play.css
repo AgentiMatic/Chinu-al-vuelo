@@ -70,3 +70,10 @@ body.inMenu #credit{z-index:12}
 #lobby .voiceControl{display:flex;gap:12px;align-items:center;padding:5px 6px;font-size:14px;font-weight:650;color:#fff6de}
 #lobby .voiceControl input{flex:1;min-width:0;accent-color:#ffcf67;cursor:pointer;touch-action:none;height:26px}
 .voiceControl output{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+#stats{padding:6px 12px;font-size:14px;min-width:99px;pointer-events:none}
+#health{display:flex;align-items:center;gap:5px;font:700 11px/1.1 system-ui;font-variant-numeric:tabular-nums;margin-top:3px}
+#health>div{flex:1;background:#ffffff3b;height:5px;border-radius:6px;overflow:hidden}
+#lifeBar{display:block;height:100%;background:currentColor;transition:width .18s}
+#bruise{position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 10vmin 2vmin #d52e18b0}
+body.inMenu #bruise{display:none}
+@media(pointer:coarse),(max-width:990px){#stats{padding:5px 8px;font-size:12px;min-width:88px}#health{font-size:10px}}
