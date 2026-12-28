@@ -163,7 +163,7 @@ function tailMotion(){bird.children[1].scale.x=1+Math.abs(turn)*.48}
 crowd.update(dt)
 if(keys[" "])fire()
 for(let m of drops.slice()){let oldY=m.position.y;m.position.y-=(m.v+=dt*31)*dt;let q=m.position,f=ground(q.x,q.z)
-let victim=crowd.impact(q,oldY)
+let victim=play.vulnerable&&crowd.impact(q,oldY)
 if(victim){play.land(m,victim);drops.splice(drops.indexOf(m),1);S.remove(m);m.material.dispose();continue}
 if(q.y<f+.25||Math.hypot(q.x,q.z)<3.5&&q.y<4){
 play.land(m,null,Math.hypot(q.x,q.z)<3.5)

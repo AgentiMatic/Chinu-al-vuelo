@@ -147,6 +147,7 @@ function campaign(){
     nextThrow=run.elapsed+6
    }
   }
+  if(!taxi&&!person&&!shoe)crowd.nearMiss(m.position)
   if(taxi){save.taxis++;voices.say(39,{u:m.position.x,v:m.position.z})}
   if(shoe)save.shoe++
   const badge=achievements().find((a,i)=>a[2]&&!old[i])
@@ -194,7 +195,7 @@ function campaign(){
  }
  function tick(ms){
   if(page)return
-  if(ending){if(finishAt&&t>=finishAt&&(!voices.speaking||t>finishAt+3))result(true);return}
+  if(ending){if(finishAt&&t>=finishAt&&(!voices.speaking||t>finishAt+9))result(true);return}
   run.elapsed+=Math.max(0,(ms-now)/1000);now=ms
   if(expired(run)){result(false);return}
   if(threat){
