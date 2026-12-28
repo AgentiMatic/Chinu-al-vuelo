@@ -53,9 +53,18 @@ R.domElement.onpointermove=e=>{if(!drag||!walking)return;yaw-=(e.clientX-drag[0]
 R.domElement.onlostpointercapture=()=>drag=null
 const parked=new Map()
 const localScan=scans(),crowd=pedestrians(),city=district(),film=cinema()
-function reset(){crowd.clear();if(walking)streetMode();p.set(0,10,24);speed=yaw=jx=jy=0;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=1.5;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
+const health=flightHealth()
+let wallContact=null
+function showHealth(){
+ const hp=health.hp
+ $('lifeBar').style.width=hp+'%'
+ $('health').style.color=health.delay?'#ff947b':hp<=30?'#ff827a':hp<=60?'#ffd06d':'#7ff1bd'
+ $('lifeText').textContent=(health.healing&&hp<100?'+ ':'')+hp
+ $('health').setAttribute('aria-label','Vida '+hp+' de 100')
+}
+function reset(){wallContact=null;health.reset();showHealth();$('bruise').hidden=true;crowd.clear();if(walking)streetMode();p.set(0,10,24);speed=yaw=jx=jy=0;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=1.5;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
 reset();$('reset').onclick=()=>{reset();$('reset').blur()}
-function fire(){if(walking||play.blocked()||p.y<.63||t-last<(play.variant===3?.20:.35))return;last=t;let m=ball(0xfffbea,p.x,p.y-.42,p.z,.48,.75,.48,S);m.v=0;m.alt=p.y;drops.push(m);count++;play.shot()}
+function fire(){if(walking||health.delay||play.blocked()||p.y<.63||t-last<(play.variant===3?.20:.35))return;last=t;let m=ball(0xfffbea,p.x,p.y-.42,p.z,.48,.75,.48,S);m.v=0;m.alt=p.y;drops.push(m);count++;play.shot()}
 function key(k,v){if(v&&!keys[k]&&k===' ')fire();keys[k]=v}
 onkeydown=e=>{
 if(e.key==='Escape'){if(!e.repeat)play.escape();return}
@@ -83,7 +92,7 @@ function ground(x,z){let y=Math.max(terrain(x,z),localScan.height(x,z));for(let 
 const g=$('map').getContext('2d')
 let outlines=false
 $('map').onclick=()=>{outlines=!outlines;note(outlines?'Verde · OSM     Azul · Microsoft':'Mapa de calles')}
-function hud(){maps();if(!$('report').hidden)city.info();
+function hud(){showHealth();maps();if(!$('report').hidden)city.info();
 g.fillStyle='#efe4c9';g.fillRect(0,0,240,240);g.save();g.translate(120,120);g.rotate(-yaw);g.translate(-p.x,-p.z)
 function path(pts){g.beginPath();for(let a of pts)g.lineTo(...a)}
 for(let [n,pts] of parks){path(pts);g.fillStyle='#86bb72';g.fill()}
@@ -96,7 +105,7 @@ play.drawMap(g);g.restore();g.fillStyle='#114544';path([[120,102],[133,134],[120
 let best=1e6,title='Chinú · Córdoba'
 for(let [x,z,a,b,l,n] of segments){if(!n)continue;let u=Math.min(1,Math.max(0,((p.x-x)*a+(p.z-z)*b)/l/l)),d=Math.hypot(p.x-x-u*a,p.z-z-u*b);if(d<best){best=d;title=n}}
 $('zone').textContent=Math.abs(p.x)<31&&p.z>-105&&p.z<30?(p.z< -42&&Math.abs(p.x)<17?'San Francisco de Asís':'Parque principal'):title
-$('stats').textContent='↑ '+Math.floor(p.y)+' m　🎯 '+crowd.hits+'/'+count}
+$('flightInfo').textContent='↑ '+Math.floor(p.y)+' m　🎯 '+crowd.hits+'/'+count}
 let prev=performance.now(),next=0
 function frame(now){
 play.tick(now)
@@ -108,14 +117,43 @@ let target=jy*24+(keys.w?keys.shift?42:22:0)-(keys.s?12:0)
 if(play.variant===2&&!walking)target*=1.25
 if(walking)target=Math.max(-4,Math.min(5.5,target))
 if(crowd.aim&&!walking)target*=.21
+if(!walking&&health.delay)target*=.28
 speed+=(target-speed)*Math.min(1,dt*5)
 let dx=sin(yaw),dz=-cos(yaw)
-let x=p.x+speed*dt*dx,z=p.z+speed*dt*dz
-p.y=Math.min(109,Math.max(ground(p.x,p.z)+.59,p.y+up*dt*11*(play.variant===1?1.35:1)))
+// Sweep the flight path so a fast bird cannot skip a narrow vehicle in one frame.
+let travel=speed*dt,steps=Math.max(1,Math.ceil(Math.abs(travel)/.35))
+let height=ground(p.x,p.z),oldY=p.y
+const canHit=!walking&&play.vulnerable
+let loss=0
 if(walking)p.y=1.74
-if(Math.max(Math.abs(x),Math.abs(z))>1000){speed=0;if($('msg').hidden)note('Borde del mapa · Gira para volver')}
-else if(ground(x,z)+.58<=p.y){p.x=x;p.z=z}else{speed=0;if($("msg").hidden)note(walking?"Gira o vuelve a volar":"Sube para pasar por encima")}
-let h=ground(p.x,p.z),land=p.y<h+.62
+else p.y=Math.min(109,Math.max(height+.59,p.y+up*dt*11*(play.variant===1?1.35:1)))
+health.advance(dt,canHit&&up<0?oldY-p.y:0)
+if(canHit&&up<0&&p.y<=height+.591)loss=health.impact(0,true)
+if(wallContact&&Math.hypot(p.x-wallContact.x,p.z-wallContact.z)>1.5)wallContact=null
+for(let step=0;step<steps&&travel!==0;step++){
+ let x=p.x+travel*dx/steps,z=p.z+travel*dz/steps
+ if(Math.max(Math.abs(x),Math.abs(z))>1000){
+  speed=0;if($('msg').hidden)note('Borde del mapa · Gira para volver');break
+ }
+ let top=ground(x,z)
+ if(top+.58>p.y){
+  if(canHit&&!loss&&!wallContact)loss=health.impact(speed)
+  if(canHit)wallContact={x:p.x,z:p.z}
+  speed=loss?-speed*.22:0
+  if(!loss&&!health.delay&&$('msg').hidden)note(walking?'Gira o vuelve a volar':'Sube para pasar por encima')
+  break
+ }
+ p.x=x;p.z=z;height=top
+}
+let h=height,land=p.y<h+.62
+if(loss){
+ showHealth()
+ if(!health.hp){play.crash();prev=now;requestAnimationFrame(frame);return}
+ note('¡Porrazo! −'+loss+' de vida · '+health.delay.toFixed(1)+' s sin disparar')
+}
+health.recover(dt,canHit&&land&&Math.abs(speed)<.6)
+$('bruise').hidden=!health.delay
+if(health.delay)$('bruise').style.opacity=Math.min(.86,health.delay*1.4)
 shadow.position.set(p.x,h+.03,p.z)
 bird.rotation.set(up*.14,-yaw,-turn*.3,'YXZ')
 
