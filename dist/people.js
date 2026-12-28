@@ -21,6 +21,43 @@ function pedestrians(){
   const repeat=id=>id>=31&&id<=36||id===43
   return [shuffleBag(ids.filter(id=>!repeat(id))),shuffleBag(ids.filter(repeat))]
  })
+ const voiceOf=a=>(a.older?0:2)+(a.long?1:0)
+ // Cast by the recorded delivery, keeping near misses, teasing and replies separate.
+ const reactions=[
+  [[44,45,50,51],[46,47],[48,49,55]],
+  [[62,63],[64,65],[54,66,67]],
+  [[56,57],[58,59,52,53],[60,61]],
+  [[62,63],[64,65],[66,67,54]]
+ ].map(roles=>roles.map(shuffleBag))
+ function closest(x,z,r,exclude){
+  let found=null
+  for(const b of all){
+   if(b===exclude||Math.abs(x-b.u)>r||Math.abs(z-b.v)>r)continue
+   const d=Math.hypot(x-b.u,z-b.v)
+   if(d>=r||b.smear>t||t-b.lastAside<6)continue
+   let clear=true
+   for(let j=.35;j<d;j+=.35)if(ground(x+(b.u-x)*j/d,z+(b.v-z)*j/d)>1.45){clear=false;break}
+   if(clear){found=b;r=d}
+  }
+  return found
+ }
+ function nearMiss(q){
+  if(voices.speaking||ground(q.x,q.z)>.4)return
+  const a=closest(q.x,q.z,1.8,null)
+  if(!a)return
+  a.lastAside=t;a.startled=t;a.turn=Math.atan2(q.x-a.u,q.z-a.v)
+  voices.say(reactions[voiceOf(a)][0](),a,'Por poquito')
+ }
+ function protest(a,id,track){
+  const b=closest(a.u,a.v,5,a)
+  if(!b||t-a.lastAside<6){voices.say(id,a);return}
+  // Keep the two speakers distinct even if the pedestrians share a voice.
+  const other=voiceOf(b)===track?track^2:voiceOf(b)
+  const queue=[[reactions[other][1](),b,b.long?'Vecina':'Vecino'],[reactions[track][2](),a,'Respuesta']]
+  voices.say(id,a,'',queue,()=>{a.partner=b.partner=null})
+  a.partner=b;b.partner=a
+  b.lastAside=a.lastAside=t
+ }
  const palette=['#dd5938','#087f88','#f5c147','#ddded9','#426297','#4c785a','#bd5474','#7b5787']
  let seed=487,random=()=>((seed=seed*16807%2147483647)/2147483647),choose=a=>a[Math.floor(random()*a.length)]
  let hits=0,aim=false,focus=null,until=0,cut=false
@@ -90,7 +127,7 @@ function pedestrians(){
  function clear(){
   voices.stop();hits=0;aim=false;cut=false;focus=null;until=0;near.length=0
   bubble.hidden=reticle.hidden=true;button.setAttribute('aria-pressed','false')
-  for(let a of all){a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;locate(a);a.prevX=a.u;a.prevZ=a.v}
+  for(let a of all){a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.partner=null;a.lastAside=a.startled=-10;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;locate(a);a.prevX=a.u;a.prevZ=a.v}
  }
  function toggle(){
   if(walking)return
@@ -103,7 +140,7 @@ function pedestrians(){
    a.prevX=a.u;a.prevZ=a.v
    let age=t-a.reaction,protest=age<2.25,run=age>=2.25&&age<5.6
    a.wait=Math.max(0,a.wait-dt)
-   a.moving=!protest&&(run||!a.wait)
+   a.moving=!a.partner&&t-a.startled>1.3&&!protest&&(run||!a.wait)
    if(a.moving){
     let step=dt*a.pace*(run?2.85:1)
     a.phase+=step*(run?3.75:4.55);a.dist+=a.sign*step
@@ -127,10 +164,10 @@ function pedestrians(){
   let a=victim
   hits++;a.reaction=t;a.smear=t+5.6;a.wait=0;a.turn=Math.atan2(p.x-a.u,p.z-a.v)
   if(Math.hypot(p.x-a.u,p.z-a.v)<.1)a.turn=-yaw
-  const track=(a.older?0:2)+(a.long?1:0)
+  const track=voiceOf(a)
   let id=bags[track][Number(t-a.lastCry<9)]()
   if(voiceLines[id]===a.cry)id=bags[track][0]()
-  a.cry=voiceLines[id];voices.say(id,a)
+  a.cry=voiceLines[id];protest(a,id,track)
   a.lastCry=t
   focus=a;until=t+2.15
   if(walking||Math.hypot(p.x-a.u,p.z-a.v)>12||Math.abs(speed)>4){until=0}
@@ -168,8 +205,9 @@ function pedestrians(){
  const axis=new T.Vector3(0,1,0),tmp=new T.Object3D(),vec=new T.Vector3(),color=new T.Color(),spin=new T.Quaternion()
 
  function pose(a,draw){
-  let age=t-a.reaction,angry=age<2.25,run=age>=2.25&&age<5.6
-  let angle=angry?a.turn:Math.atan2(a.dx*a.sign,a.dz*a.sign)
+  let age=t-Math.max(a.reaction,a.startled),aside=a.partner&&t-a.reaction>=2.15
+  let angry=aside?voices.actor===a:age<(a.startled>a.reaction?1.3:2.25),run=!aside&&t-a.reaction>=2.25&&t-a.reaction<5.6
+  let angle=aside?Math.atan2(a.partner.u-a.u,a.partner.v-a.v):angry?a.turn:Math.atan2(a.dx*a.sign,a.dz*a.sign)
   let ca=cos(angle),sa=sin(angle),scale=a.size
   let wave=a.moving?sin(a.phase):0,hop=angry?.21*Math.max(0,sin(Math.min(pi,age*9))):0
   let y=.124+(gpu?riseAt(a.u,a.v):0)+scale*(.025*Math.abs(wave)+hop)
@@ -354,5 +392,5 @@ function pedestrians(){
   }
   g.restore()
  }
- return {occluded,update,impact,clear,camera,toggle,paint,render,near,all,get aim(){return aim},get cut(){return cut},get hits(){return hits}}
+ return {occluded,update,nearMiss,impact,clear,camera,toggle,paint,render,near,all,get aim(){return aim},get cut(){return cut},get hits(){return hits}}
 }

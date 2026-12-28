@@ -77,3 +77,5 @@ body.inMenu #credit{z-index:12}
 #bruise{position:fixed;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 10vmin 2vmin #d52e18b0}
 body.inMenu #bruise{display:none}
 @media(pointer:coarse),(max-width:990px){#stats{padding:5px 8px;font-size:12px;min-width:88px}#health{font-size:10px}}
+#speech[data-speaker]:not([data-speaker=""])::before{content:attr(data-speaker);display:block;color:#08766b;text-transform:uppercase;letter-spacing:.1em;font-size:10px;margin-bottom:4px}
+#speech[data-speaker="Respuesta"]::before{color:#a53a1e}

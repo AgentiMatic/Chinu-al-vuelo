@@ -3,27 +3,35 @@ const voices=(()=>{
  let ctx,volume=.85,current=null
  const tracks=[],files=[]
  const fetchTrack=i=>fetch('voz'+i+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)
- if(window.AudioContext||window.webkitAudioContext)for(let i=0;i<4;i++)files[i]=fetchTrack(i)
+ if(window.AudioContext||window.webkitAudioContext)for(let i=0;i<8;i++)files[i]=fetchTrack(i)
  try{let saved=localStorage.getItem('chinu.voz');if(saved!==null&&+saved>=0&&+saved<=1)volume=+saved}catch{}
  function unlock(){
   try{
    if(!window.AudioContext&&!window.webkitAudioContext)return
    ctx??=new (window.AudioContext||window.webkitAudioContext)()
    ctx.resume().catch(()=>{})
-   for(let i=0;i<4;i++)if(!tracks[i]){
+   for(let i=0;i<8;i++)if(!tracks[i]){
     tracks[i]=(files[i]||fetchTrack(i)).then(b=>b||fetchTrack(i)).then(b=>ctx.decodeAudioData(b)).catch(()=>tracks[i]=null)
     files[i]=null
    }
   }catch{}
  }
  function stop(){
+  current?.release?.()
   if(current?.node){current.node.onended=null;current.node.stop();current.node.disconnect()}
   current=null
  }
  function update(){
   if(!current)return false
   let {actor,gain,pan,until}=current
-  if(t>=until&&!current.node){stop();return false}
+  if(t>=until&&!current.node){
+   if(!current.queue.length){stop();return false}
+   const {queue,release}=current
+   current=null
+   const [id,next,label]=queue.shift()
+   say(id,next,label,queue,release)
+   return true
+  }
   if(gain){
    const dx=actor.u-p.x,dz=actor.v-p.z,d=Math.hypot(dx,dz,p.y-1.6)
    gain.gain.setTargetAtTime(volume/Math.max(1,d/15),ctx.currentTime,.04)
@@ -31,10 +39,11 @@ const voices=(()=>{
   }
   return true
  }
- function say(id,actor){
+ function say(id,actor,label="",queue=[],release=null){
   stop()
   const [track,offset,length]=voiceClips[id]
-  const event=current={actor,until:t+Math.max(2.15,length+.15)}
+  const event=current={actor,queue,release,until:t+Math.max(2.15,length+.15)}
+  $('speech').setAttribute?.('data-speaker',label)
   $('speech').textContent=voiceLines[id];$('speech').hidden=false
   if(!ctx||!tracks[track])return
   const now=performance.now()
@@ -54,5 +63,5 @@ const voices=(()=>{
   volume=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%'
   try{localStorage.setItem('chinu.voz',volume)}catch{}
  })
- return {unlock,stop,update,say,controls,pause(){ctx?.suspend().catch(()=>{})},get speaking(){return !!current?.node}}
+ return {unlock,stop,update,say,controls,pause(){ctx?.suspend().catch(()=>{})},get speaking(){return !!current},get actor(){return current?.actor}}
 })()
