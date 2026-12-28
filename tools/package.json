@@ -1,9 +1,0 @@
-{
-  "dependencies": {
-    "@cesium/engine": "^14.0.0",
-    "basisu": "^1.16.3",
-    "draco3dgltf": "^1.5.9",
-    "esbuild": "^0.28.2",
-    "three": "^0.160.0"
-  }
-}
