@@ -1,0 +1,153 @@
+const T=THREE,$=id=>document.getElementById(id),S=new T.Scene,C=new T.PerspectiveCamera(56,1,.12,700),R=renderer()
+document.body.append(R.domElement)
+function resize(){C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setPixelRatio(Math.min(devicePixelRatio,1.6));R.setSize(innerWidth,innerHeight)}
+onresize=resize;resize()
+const pi=Math.PI,{sin,cos}=Math
+let seed=15,rand=()=>((seed=seed*16807%2147483647)/2147483647),pick=a=>a[Math.floor(rand()*a.length)]
+S.background=new T.Color(0xd9e5eb);S.fog=new T.FogExp2(0xd9e5eb,.0036)
+S.add(new T.HemisphereLight(0xfffaff,0xffddcd,1.58))
+let sun=new T.DirectionalLight(0xffefd1,1.43);sun.position.set(-60,90,40);S.add(sun)
+const cube=new T.BoxGeometry(),round=new T.SphereGeometry(.5,12,8),leaf=new T.DodecahedronGeometry(.5),tube=new T.CylinderGeometry(.5,.5,1,12),batch=new Map,solids=[]
+function group(parent=S){let g=new T.Group;parent.add(g);return g}
+function obj(geo,c,x,y,z,w,h,d,parent,rz=0,ry=0,rx=0){
+let m=parent?new T.Mesh(geo,new T.MeshStandardMaterial({color:c,flatShading:false})):new T.Object3D
+m.position.set(x,parent?y:y+riseAt(x,z),z);m.scale.set(w,h,d);m.rotation.set(rx,ry,rz,'YXZ')
+if(parent){parent.add(m);m.castShadow=true;m.receiveShadow=true}else{m.updateMatrix();if(!batch.has(geo))batch.set(geo,[]);batch.get(geo).push([m.matrix,new T.Color(c)])}return m}
+const box=(...a)=>obj(cube,...a),ball=(...a)=>obj(round,...a),cyl=(...a)=>obj(tube,...a),solid=(x,z,w,d,h)=>solids.push({x,z,w:w/2,d:d/2,h})
+const wood=0x79452e
+for(let a of homes)if(a.reduce((s,[x,z],i)=>s+x*a[(i+1)%a.length][1]-z*a[(i+1)%a.length][0],0)<0)a.reverse()
+for(let list of [homes,roads.map(r=>r[2]),parks.map(r=>r[1]),[grove]])for(let pts of list)for(let q of pts)q[0]*=-1
+const compressed=assets()
+
+solid(0,0,6,6,1.5);cyl(0x827765,0,.75,0,6,1.5,6)
+const segments=[]
+for(let [name,w,pts] of roads)for(let i=1;i<pts.length;i++){
+ let [x,z]=pts[i-1],[u,v]=pts[i],l=Math.hypot(u-x,v-z),a=Math.atan2(u-x,v-z)
+ segments.push([x,z,u-x,v-z,l,name])
+}
+const {terrain,blocks,layers,geo,crowns,sprite,el:facades,roofs,mango}=town()
+const churchShell=parish()
+const poles=utilities()
+for(let [geo,all] of batch){
+ let chunks={}
+ for(let pair of all){let e=pair[0].elements,k=Math.floor(e[12]/100)+','+Math.floor(e[14]/100);(chunks[k]??=[]).push(pair)}
+ for(let list of Object.values(chunks)){let mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial(),list.length);list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});mesh.castShadow=mesh.receiveShadow=true;S.add(mesh)}
+}batch.clear()
+const shoe=group();shoe.position.y=1.5
+ball(0x49291c,0,.5,0,5,1.1,7,shoe)
+ball(0xd58a39,0,.8,0,4.9,.85,6.9,shoe)
+for(let s of [-1,1]){box(wood,s*1.12,1.67,-.7,2.95,.38,1.55,shoe,-s*.56,s*.47);box(0xffb233,s*1.12,1.8,-.7,3,.1,.25,shoe,-s*.56,s*.47)}
+box(wood,0,1.7,-1.36,.52,1.35,.5,shoe)
+const {bird,pose}=paloma()
+const shadow=cyl(0x2f3737,0,0,0,1.7,.025,1.2,S);shadow.material.transparent=true;shadow.material.opacity=.36
+let keys={},jx=0,jy=0,yaw=0,speed=0,t=0,hit=0,count=0,last=-1,p=bird.position,drops=[],spots=[],timer
+function note(s){$('msg').textContent=s;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,2300)}
+let walking=false,pitch=0,drag=null
+const street=streets(),weather=atmosphere()
+let horizon=true,view=1
+$('look').setAttribute('aria-pressed','true')
+$('look').onclick=()=>{horizon=!horizon;$('look').setAttribute('aria-pressed',String(horizon));$('look').blur();note(horizon?'Vista del horizonte':'Vista aérea')}
+$('walk').onclick=()=>{streetMode();$('walk').blur()}
+R.domElement.onpointerdown=e=>{if(walking){R.domElement.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}}
+R.domElement.onpointermove=e=>{if(!drag||!walking)return;yaw-=(e.clientX-drag[0])*.004;pitch=Math.max(-.59,Math.min(.56,pitch+(e.clientY-drag[1])*.003));drag=[e.clientX,e.clientY]}
+R.domElement.onlostpointercapture=()=>drag=null
+const parked=new Map()
+const localScan=scans(),crowd=pedestrians(),city=district(),film=cinema()
+function reset(){crowd.clear();if(walking)streetMode();p.set(0,10,24);speed=yaw=jx=jy=0;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=1.5;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
+reset();$('reset').onclick=()=>{reset();$('reset').blur()}
+function fire(){if(walking||play.blocked()||p.y<.63||t-last<(play.variant===3?.20:.35))return;last=t;let m=ball(0xfffbea,p.x,p.y-.42,p.z,.48,.75,.48,S);m.v=0;m.alt=p.y;drops.push(m);count++;play.shot()}
+function key(k,v){if(v&&!keys[k]&&k===' ')fire();keys[k]=v}
+onkeydown=e=>{
+if(e.key==='Escape'){if(!e.repeat)play.escape();return}
+if(play.menu)return
+if(e.key===' '&&e.repeat){e.preventDefault();return}
+if(e.key.toLowerCase()==='f'&&!e.repeat)crowd.toggle()
+if(e.key.toLowerCase()==="c"&&!e.repeat&&!walking)$('look').click();if(e.key.toLowerCase()==="v"&&!e.repeat)streetMode();if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault();key(e.key.toLowerCase(),true)}
+onkeyup=e=>key(e.key.toLowerCase(),false)
+onblur=()=>{keys={};jx=jy=0}
+for(let b of document.querySelectorAll('[data-k]')){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);key(b.dataset.k,true)}
+ b.onlostpointercapture=()=>key(b.dataset.k,false)}
+let pad=$('pad')
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
+pad.onpointermove=e=>{if(!pad.hasPointerCapture(e.pointerId))return
+ let r=pad.getBoundingClientRect(),x=e.clientX-r.x-58,y=e.clientY-r.y-58,d=Math.max(40,Math.hypot(x,y));jx=x/d;jy=-y/d;$('stick').style.transform='translate('+40*jx+'px,'+40*-jy+'px)'}
+pad.onlostpointercapture=()=>{jx=jy=0;$('stick').style.transform=''}
+
+const play=campaign()
+function vehicleKey(x,z){return Math.floor(x/12)*10000+Math.floor(z/12)}
+function ground(x,z){let y=Math.max(terrain(x,z),localScan.height(x,z));for(let a of solids)if(Math.abs(x-a.x)<a.w&&Math.abs(z-a.z)<a.d)y=Math.max(y,a.h)
+ for(let a of parked.get(vehicleKey(x,z))||[]){let u=x-a.x,v=z-a.z
+ if(a.a!==undefined){if(Math.abs(u)>3||Math.abs(v)>3)continue;[u,v]=[u*a.a+v*a.b,v*a.a-u*a.b]}
+ if(Math.abs(u)<a.w&&Math.abs(v)<a.d)y=Math.max(y,a.h)}return y}
+const g=$('map').getContext('2d')
+let outlines=false
+$('map').onclick=()=>{outlines=!outlines;note(outlines?'Verde · OSM     Azul · Microsoft':'Mapa de calles')}
+function hud(){maps();if(!$('report').hidden)city.info();
+g.fillStyle='#efe4c9';g.fillRect(0,0,240,240);g.save();g.translate(120,120);g.rotate(-yaw);g.translate(-p.x,-p.z)
+function path(pts){g.beginPath();for(let a of pts)g.lineTo(...a)}
+for(let [n,pts] of parks){path(pts);g.fillStyle='#86bb72';g.fill()}
+for(let [n,w,pts] of roads){path(pts);g.strokeStyle='#fff';g.lineWidth=w+2;g.stroke()}
+if(outlines)blocks.forEach((b,i)=>{if(Math.abs(b.x-p.x)<150&&Math.abs(b.z-p.z)<150){path(b.pts);g.fillStyle=i<survey.osm?'#178276':'#46789c';g.fill()}})
+g.fillStyle='#ac744f';for(let b of blocks)if(b.parish){path(b.pts);g.fill()}
+g.fillStyle='#ed972a';g.beginPath();g.arc(0,0,7,0,7);g.fill()
+for(let a of crowd.near){g.fillStyle=a.smear>t?'#d52c22':'#953c64';g.beginPath();g.arc(a.u,a.v,3,0,7);g.fill()}
+play.drawMap(g);g.restore();g.fillStyle='#114544';path([[120,102],[133,134],[120,128],[107,134]]);g.fill()
+let best=1e6,title='Chinú · Córdoba'
+for(let [x,z,a,b,l,n] of segments){if(!n)continue;let u=Math.min(1,Math.max(0,((p.x-x)*a+(p.z-z)*b)/l/l)),d=Math.hypot(p.x-x-u*a,p.z-z-u*b);if(d<best){best=d;title=n}}
+$('zone').textContent=Math.abs(p.x)<31&&p.z>-105&&p.z<30?(p.z< -42&&Math.abs(p.x)<17?'San Francisco de Asís':'Parque principal'):title
+$('stats').textContent='↑ '+Math.floor(p.y)+' m　🎯 '+crowd.hits+'/'+count}
+let prev=performance.now(),next=0
+function frame(now){
+play.tick(now)
+if(play.frozen){prev=now;requestAnimationFrame(frame);return}
+let dt=Math.min(.08,(now-prev)/1000);prev=now;t+=dt
+let turn=jx+ +(keys.d||keys.arrowright||0)- +(keys.a||keys.arrowleft||0),up=+(keys.arrowup||keys.e||0)- +(keys.arrowdown||keys.q||0)
+yaw+=turn*dt*1.85
+let target=jy*24+(keys.w?keys.shift?42:22:0)-(keys.s?12:0)
+if(play.variant===2&&!walking)target*=1.25
+if(walking)target=Math.max(-4,Math.min(5.5,target))
+if(crowd.aim&&!walking)target*=.21
+speed+=(target-speed)*Math.min(1,dt*5)
+let dx=sin(yaw),dz=-cos(yaw)
+let x=p.x+speed*dt*dx,z=p.z+speed*dt*dz
+p.y=Math.min(109,Math.max(ground(p.x,p.z)+.59,p.y+up*dt*11*(play.variant===1?1.35:1)))
+if(walking)p.y=1.74
+if(Math.max(Math.abs(x),Math.abs(z))>1000){speed=0;if($('msg').hidden)note('Borde del mapa · Gira para volver')}
+else if(ground(x,z)+.58<=p.y){p.x=x;p.z=z}else{speed=0;if($("msg").hidden)note(walking?"Gira o vuelve a volar":"Sube para pasar por encima")}
+let h=ground(p.x,p.z),land=p.y<h+.62
+shadow.position.set(p.x,h+.03,p.z)
+bird.rotation.set(up*.14,-yaw,-turn*.3,'YXZ')
+
+pose(t*(up>0?17:11),land,speed>12&&!up,turn)
+tailMotion()
+function tailMotion(){bird.children[1].scale.x=1+Math.abs(turn)*.48}
+crowd.update(dt)
+if(keys[" "])fire()
+for(let m of drops.slice()){let oldY=m.position.y;m.position.y-=(m.v+=dt*31)*dt;let q=m.position,f=ground(q.x,q.z)
+let victim=crowd.impact(q,oldY)
+if(victim){play.land(m,victim);drops.splice(drops.indexOf(m),1);S.remove(m);m.material.dispose();continue}
+if(q.y<f+.25||Math.hypot(q.x,q.z)<3.5&&q.y<4){
+play.land(m,null,Math.hypot(q.x,q.z)<3.5)
+if(Math.hypot(q.x,q.z)<3.5){hit=3;note('¡Se fue la abarca! 🩴')}
+q.y=f+.06;m.scale.set(1.85,.1,1.55);spots.push(m);drops.splice(drops.indexOf(m),1);if(spots.length>35){let old=spots.shift();S.remove(old);old.material.dispose()}}}
+if(hit>0){hit=Math.max(0,hit-dt);shoe.rotation.z=Math.min(1,(3-hit)*2,hit*2)*1.48;shoe.position.y=1.5+Math.sin(shoe.rotation.z)*2}
+
+let dist=C.aspect<.8?14:9.2
+view+=(+horizon-view)*Math.min(1,dt*5)
+let follow=.67-.42*view
+for(let i=1.6;i<dist;i+=.55)if(ground(p.x-dx*i,p.z-dz*i)>p.y+follow*i){dist=Math.max(2,i-.6);break}
+C.position.set(p.x-dx*dist,p.y+dist*follow,p.z-dz*dist)
+C.lookAt(p.x+dx*5,p.y-.55+1.65*view,p.z+dz*5)
+if(walking){
+ C.position.set(p.x,1.74,p.z);C.lookAt(p.x+dx,1.74+Math.tan(pitch),p.z+dz)
+}
+crowd.camera();play.project();crowd.render();street.update();weather.update()
+if(t>next){hud();next=t+.1}
+film();requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+function renderer(){
+ const el=document.createElement('canvas')
+ if(el.getContext('webgl2',{antialias:true}))return new THREE.WebGLRenderer({canvas:el,antialias:true})
+ return software(el)
+}

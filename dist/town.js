@@ -1,0 +1,120 @@
+function town(){
+const layers=[],blocks=[],grid=new Map(),loader=new T.TextureLoader()
+const geo=localGeo
+function photo(n,file){
+ const m=loader.load(file,()=>{$('loading').hidden=true;mesh.visible=true})
+ m.colorSpace=T.SRGBColorSpace;m.anisotropy=4
+ let res=R.isWebGLRenderer?Math.ceil(n/6):1,G=new T.PlaneGeometry(n,n,res,res),P=G.attributes.position
+ for(let i=0;i<P.count;i++){
+  let u=P.getX(i),v=P.getY(i)
+  P.setZ(i,riseAt(-.412*u+.9112*v,-.9112*u-.412*v-35))
+ }
+ G.computeVertexNormals()
+ let mesh=new T.Mesh(G,new T.MeshLambertMaterial({map:m,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:n===750?2:6}))
+ mesh.receiveShadow=true
+ mesh.rotation.order='YXZ';mesh.rotation.x=-pi/2;mesh.rotation.y=Math.atan2(.9112,-.412);mesh.position.set(0,n===750?.03:0,-35);mesh.visible=false;S.add(mesh);layers.push({m,n})
+}
+photo(750,'centro.webp');photo(2800,'zona.webp')
+function contains(points,x,z){
+ let inside=false
+ for(let i=0,j=points.length-1;i<points.length;j=i++){
+ let [a,b]=points[i],[c,d]=points[j];if((b>z)!=(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside}
+ return inside}
+function cell(x,z){return Math.floor(x/32)*10000+Math.floor(z/32)}
+function terrain(x,z){let top=.09;for(let b of grid.get(cell(x,z))||[])if(contains(b.pts,x,z))top=Math.max(top,b.height([x,z]));return top}
+const walls=[],uv=[],shade=[],tops=[[],[]],tex=[[],[]]
+
+let el=document.createElement('canvas');el.width=1254;el.height=2508;let g=el.getContext('2d')
+g.fillStyle='#c6b39d';g.fillRect(0,0,1254,2508)
+let facade=new T.CanvasTexture(el);facade.colorSpace=T.SRGBColorSpace;facade.anisotropy=8
+for(let j=0;j<2;j++){
+ let img=new Image;img.onload=()=>{el.getContext('2d').drawImage(img,0,j*1254,1254,1254);facade.needsUpdate=true}
+ img.src=j?'frentes2.webp':'frentes.webp'
+}
+let edge=[],roofUV=[[],[]],roofType=[[],[]]
+let roofs=['corrugated_iron_02','clay_roof_tiles_02'].map(n=>{let m=loader.load(n+'.webp');m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;m.wrapS=m.wrapT=T.RepeatWrapping;return m})
+for(let pts of homes){
+ let X=pts.map(q=>q[0]),Z=pts.map(q=>q[1]),x=(Math.min(...X)+Math.max(...X))/2,z=(Math.min(...Z)+Math.max(...Z))/2
+ let church=Math.abs(x)<9&&Math.abs(z+63)<10
+ let h=church?10:3+rand()*1.4+(rand()<.15?3:0),b={x,z,h,pts,parish:church}
+ b.tile=church?1:+(rand()<.32);b.wall=[];blocks.push(b)
+ let angle=0,longest=0
+ for(let j=0;j<pts.length;j++){let [a,c]=pts[j],[d,e]=pts[(j+1)%pts.length],len=Math.hypot(a-d,c-e);if(len>longest){angle=Math.atan2(e-c,d-a);longest=len}}
+ for(let i=Math.floor(Math.min(...X)/32);i<=Math.floor(Math.max(...X)/32);i++)for(let j=Math.floor(Math.min(...Z)/32);j<=Math.floor(Math.max(...Z)/32);j++){
+ let k=i*10000+j;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(b)}
+ let ix=pts.every(q=>geo(...q).every(v=>Math.abs(v)<374))?0:1,n=layers[ix].n
+ buildRoof(b,angle,T.ShapeUtils.triangulateShape(pts.map(q=>new T.Vector2(...q)),[]))
+ for(let quad of b.gables)for(let k of [0,1,2,0,2,3]){
+  let [X,Z,H]=quad[k];edge.push(X,H,Z)
+ }
+ for(let tri of b.faces)for(let [u,v,H] of tri){
+ let [a,d]=geo(u,v);tops[ix].push(u,H,v);tex[ix].push(.5+a/n,.5-d/n)
+ roofUV[ix].push((u*cos(angle)+v*sin(angle))/4,(v*cos(angle)-u*sin(angle))/4)
+ roofType[ix].push(b.tile)}
+ let color=new T.Color(pick([0xd2cac1,0xbdb5a3,0xf3e8da,0xddd1c5,0xa6aca4,0xe2c4a8]))
+ for(let i=0;i<pts.length;i++){
+ let [a,c]=pts[i],[d,e]=pts[(i+1)%pts.length],w=Math.max(1,Math.round(Math.hypot(a-d,c-e)/10)),f=h>5?2:1
+
+ let len=Math.hypot(a-d,c-e),n=Math.max(1,Math.round(len/7)),rows=Math.max(1,Math.round(h/3.6)),panels=[]
+ b.wall.push(panels)
+ for(let j=0;j<n;j++)for(let level=0;level<rows;level++){
+ let id=level?pick([0,1,3,4,8,10,11,13,14]):Math.floor(rand()*16)
+ if(church)continue
+ let u=(id%2)*.5+.009,v=Math.floor(id/2)*.125+.0034
+ let l=j/n,r=(j+1)/n,lo=level*h/rows,hi=(level+1)*h/rows
+ let A=a+(d-a)*l,B=c+(e-c)*l,D=a+(d-a)*r,E=c+(e-c)*r
+ let du=.482*Math.min(1,len/n/5),dv=.1182
+ panels.push([A,B,D,E,lo,hi,u,v,du,dv])
+ walls.push(A,lo,B,D,lo,E,A,hi,B,A,hi,B,D,lo,E,D,hi,E)
+ uv.push(u,1-v-dv,u+du,1-v-dv,u,1-v,u,1-v,u+du,1-v-dv,u+du,1-v)
+ for(let k=0;k<6;k++)shade.push(...color.clone().lerp(new T.Color(0xffffff),.66).toArray())
+ }
+ if(len>1){let ox=(c-e)/len*.32,oz=(d-a)/len*.32
+ edge.push(a,h,c,d,h,e,a+ox,h-.09,c+oz,d,h,e,a+ox,h-.09,c+oz,d+ox,h-.09,e+oz)
+ }
+ }
+}
+function draw(v,u,mat,colors){
+ let geo=new T.BufferGeometry
+ for(let [k,a,b] of [['position',v,3],['uv',u,2],['color',colors,3]])if(a)geo.setAttribute(k,new T.Float32BufferAttribute(a,b))
+ geo.computeVertexNormals();let P=geo.attributes.position
+ for(let i=0;i<P.count;i++)P.setY(i,P.getY(i)+riseAt(P.getX(i),P.getZ(i))-(P.getY(i)===0?.23:0))
+ geo.computeVertexNormals()
+ if(R.isWebGLRenderer)queueMicrotask(()=>partition(geo,mat))
+ return geo}
+draw(walls,uv,new T.MeshStandardMaterial({roughness:.91,side:T.DoubleSide,map:facade,vertexColors:true}),shade)
+draw(edge,null,new T.MeshBasicMaterial({color:0x716358,side:T.DoubleSide}))
+for(let i=0;i<2;i++){
+ let m=surfaceMaterial(layers[i].m,true,{iron:roofs[0],clay:roofs[1]})
+ if(compressed)for(let [j,name] of ['corrugated_iron_02','clay_roof_tiles_02'].entries()){roofs[j].userData.asset=name;compressed(m,name)}
+ let geom=draw(tops[i],tex[i],m)
+ geom.setAttribute('detailUV',new T.Float32BufferAttribute(roofUV[i],2));geom.setAttribute('kind',new T.Float32BufferAttribute(roofType[i],1))
+}
+// Crown positions derived from local canopy colours
+let crowns=[]
+for(let [x,z] of grove){
+ if(Math.hypot(x,z)>370&&rand()>.24||terrain(x,z)>1)continue
+ let h=5+rand()*5,sz=4+rand()*3
+ crowns.push([x,z,h,sz])
+}
+for(let x of [-32,-18,-7,9,22,30])crowns.push([x,32.6,7+rand()*2.7,5+rand()*1.5])
+for(let z of [24,12,0,-14,-26,-54,-72])crowns.push([28,z,7+rand()*2.8,5+rand()*1.5])
+const mango=loader.load('mango.webp');mango.colorSpace=T.SRGBColorSpace
+const sprite=document.createElement('canvas');sprite.width=sprite.height=256;g=sprite.getContext('2d')
+for(let j=0;j<310;j++){
+ let a=rand()*pi*2,r=rand()**.52,X=128+cos(a)*102*r,Y=124+sin(a)*91*r
+ for(let i=0;i<25;i++){
+ let u=X+rand()*35-17,v=Y+rand()*36-18
+ g.fillStyle='hsl('+(72+rand()*34)+',24%,'+(13+rand()*17+(256-v)*.047+(1-r)*5)+'%)'
+ g.beginPath();g.ellipse(u,v,2+rand()*5,1+rand()*2,rand()*3,0,7);g.fill()}}
+let mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(sprite),alphaTest:.48,side:T.DoubleSide});mat.map.colorSpace=T.SRGBColorSpace
+let forest=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mango,alphaTest:.5,side:T.DoubleSide}),crowns.length*2),tmp=new T.Object3D()
+let topsMesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,crowns.length)
+crowns.forEach(([x,z,h,w],i)=>{
+ for(let j=0;j<2;j++){
+ tmp.position.set(x,h*.5+riseAt(x,z),z);tmp.scale.set(w*1.46,h,1);tmp.rotation.set(0,i+j*pi/2,0);tmp.updateMatrix();forest.setMatrixAt(i*2+j,tmp.matrix)}
+ tmp.position.set(x,h*.74+riseAt(x,z),z);tmp.scale.set(w*1.39,w*1.39,1);tmp.rotation.set(-pi/2,0,i);tmp.updateMatrix();topsMesh.setMatrixAt(i,tmp.matrix)
+})
+forest.castShadow=true;S.add(forest,topsMesh)
+return {terrain,blocks,layers,geo,crowns,sprite,el,roofs,mango}
+}
