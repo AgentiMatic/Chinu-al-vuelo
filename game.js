@@ -51,7 +51,7 @@ $('walk').onclick=()=>{streetMode();$('walk').blur()}
 R.domElement.onpointerdown=e=>{if(walking){R.domElement.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}}
 R.domElement.onpointermove=e=>{if(!drag||!walking)return;yaw-=(e.clientX-drag[0])*.004;pitch=Math.max(-.59,Math.min(.56,pitch+(e.clientY-drag[1])*.003));drag=[e.clientX,e.clientY]}
 R.domElement.onlostpointercapture=()=>drag=null
-const parked=new Map()
+const parked=new Map(),motos=mototaxis(),renderMotos=motoRenderer()
 const localScan=scans(),crowd=pedestrians(),city=district(),film=cinema()
 const health=flightHealth()
 let wallContact=null
@@ -62,7 +62,7 @@ function showHealth(){
  $('lifeText').textContent=(health.healing&&hp<100?'+ ':'')+hp
  $('health').setAttribute('aria-label','Vida '+hp+' de 100')
 }
-function reset(){wallContact=null;health.reset();showHealth();$('bruise').hidden=true;crowd.clear();if(walking)streetMode();p.set(0,10,24);speed=yaw=jx=jy=0;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=1.5;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
+function reset(){motos.reset();wallContact=null;health.reset();showHealth();$('bruise').hidden=true;crowd.clear();if(walking)streetMode();p.set(0,10,24);speed=yaw=jx=jy=0;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=1.5;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
 reset();$('reset').onclick=()=>{reset();$('reset').blur()}
 function fire(){if(walking||health.delay||play.blocked()||p.y<.63||t-last<(play.variant===3?.20:.35))return;last=t;let m=ball(0xfffbea,p.x,p.y-.42,p.z,.48,.75,.48,S);m.v=0;m.alt=p.y;drops.push(m);count++;play.shot()}
 function key(k,v){if(v&&!keys[k]&&k===' ')fire();keys[k]=v}
@@ -100,6 +100,7 @@ for(let [n,w,pts] of roads){path(pts);g.strokeStyle='#fff';g.lineWidth=w+2;g.str
 if(outlines)blocks.forEach((b,i)=>{if(Math.abs(b.x-p.x)<150&&Math.abs(b.z-p.z)<150){path(b.pts);g.fillStyle=i<survey.osm?'#178276':'#46789c';g.fill()}})
 g.fillStyle='#ac744f';for(let b of blocks)if(b.parish){path(b.pts);g.fill()}
 g.fillStyle='#ed972a';g.beginPath();g.arc(0,0,7,0,7);g.fill()
+for(let m of motos.near){g.fillStyle=m.hold?'#ae2d1a':'#db9413';g.fillRect(m.x-2.5,m.z-2.5,5,5)}
 for(let a of crowd.near){g.fillStyle=a.smear>t?'#d52c22':'#953c64';g.beginPath();g.arc(a.u,a.v,3,0,7);g.fill()}
 play.drawMap(g);g.restore();g.fillStyle='#114544';path([[120,102],[133,134],[120,128],[107,134]]);g.fill()
 let best=1e6,title='Chinú · Córdoba'
@@ -111,6 +112,7 @@ function frame(now){
 play.tick(now)
 if(play.frozen){prev=now;requestAnimationFrame(frame);return}
 let dt=Math.min(.08,(now-prev)/1000);prev=now;t+=dt
+motos.update(dt)
 let turn=jx+ +(keys.d||keys.arrowright||0)- +(keys.a||keys.arrowleft||0),up=+(keys.arrowup||keys.e||0)- +(keys.arrowdown||keys.q||0)
 yaw+=turn*dt*1.85
 let target=jy*24+(keys.w?keys.shift?42:22:0)-(keys.s?12:0)
@@ -135,7 +137,7 @@ for(let step=0;step<steps&&travel!==0;step++){
  if(Math.max(Math.abs(x),Math.abs(z))>1000){
   speed=0;if($('msg').hidden)note('Borde del mapa · Gira para volver');break
  }
- let top=ground(x,z)
+ let top=Math.max(ground(x,z),p.y<2.49&&motos.at({x,z})?1.91:0)
  if(top+.58>p.y){
   if(canHit&&!loss&&!wallContact)loss=health.impact(speed)
   if(canHit)wallContact={x:p.x,z:p.z}
@@ -163,6 +165,8 @@ function tailMotion(){bird.children[1].scale.x=1+Math.abs(turn)*.48}
 crowd.update(dt)
 if(keys[" "])fire()
 for(let m of drops.slice()){let oldY=m.position.y;m.position.y-=(m.v+=dt*31)*dt;let q=m.position,f=ground(q.x,q.z)
+const driver=play.vulnerable&&motos.intercept(q,oldY)
+if(driver&&f<1.91){play.land(m,null,false,driver);drops.splice(drops.indexOf(m),1);S.remove(m);m.material.dispose();continue}
 let victim=play.vulnerable&&crowd.impact(q,oldY)
 if(victim){play.land(m,victim);drops.splice(drops.indexOf(m),1);S.remove(m);m.material.dispose();continue}
 if(q.y<f+.25||Math.hypot(q.x,q.z)<3.5&&q.y<4){
@@ -180,7 +184,7 @@ C.lookAt(p.x+dx*5,p.y-.55+1.65*view,p.z+dz*5)
 if(walking){
  C.position.set(p.x,1.74,p.z);C.lookAt(p.x+dx,1.74+Math.tan(pitch),p.z+dz)
 }
-crowd.camera();play.project();crowd.render();street.update();weather.update()
+crowd.camera();play.project();crowd.render();renderMotos();street.update();weather.update()
 if(t>next){hud();next=t+.1}
 film();requestAnimationFrame(frame)}
 requestAnimationFrame(frame)

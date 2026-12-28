@@ -25,7 +25,7 @@ function campaign(){
   ['Reflejos costeños','Esquiva una chancleta',save.dodged>0],
   ['Leyenda de Chinú','Completa los diez niveles',save.stars.every(Boolean)]
  ]
- const hints=['Ya estás apuntando hacia abajo. Usa Espacio o Cagar cuando veas ¡Ahora! Cambia la vista con F o ◎.','Puedes acertar varias veces al mismo peatón. Apunta con F o ◎ para volar despacio.','Las marcas doradas indican a quién te falta acertarle.','Busca los sombreros de ala ancha con franjas oscuras.','Busca los techos de los mototaxis estacionados. Las flechas te guían al más cercano.','Sube con ↑. Cuenta la altura desde la que sueltas la carga.','Si fallas, la racha vuelve a cero. Prueba mantener pulsado Espacio o Cagar.','Apunta al monumento del centro del parque.','Cada impacto cuenta. Mantén pulsado Espacio o Cagar para lanzar varias veces.','Puedes completar los retos en cualquier orden. Para los cronometrados cuenta tu mejor intervalo de 60 o 120 segundos.']
+ const hints=['Ya estás apuntando hacia abajo. Usa Espacio o Cagar cuando veas ¡Ahora! Cambia la vista con F o ◎.','Puedes acertar varias veces al mismo peatón. Apunta con F o ◎ para volar despacio.','Las marcas doradas indican a quién te falta acertarle.','Busca los sombreros de ala ancha con franjas oscuras.','Busca los chalecos amarillos o las motos estacionadas con techo. La flecha anticipa el movimiento. Dispara cuando veas ¡Ahora!','Sube con ↑. Cuenta la altura desde la que sueltas la carga.','Si fallas, la racha vuelve a cero. Prueba mantener pulsado Espacio o Cagar.','Apunta al monumento del centro del parque.','Cada impacto cuenta. Mantén pulsado Espacio o Cagar para lanzar varias veces.','Puedes completar los retos en cualquier orden. Para los cronometrados cuenta tu mejor intervalo de 60 o 120 segundos.']
  function stars(n){return '★'.repeat(n)+'☆'.repeat(3-n)}
  function nextLevel(){const n=save.stars.indexOf(0);return n<0?10:n+1}
  function btn(action,html,cl='',disabled=false){return '<button type="button" class="'+cl+'" data-act="'+action+'" '+(disabled?'disabled':'')+'>'+html+'</button>'}
@@ -133,9 +133,9 @@ function campaign(){
    if(Math.abs(x*car.a+z*car.b)<=car.w&&Math.abs(z*car.a-x*car.b)<=car.d)return car
   }
  }
- function land(m,person,shoe=false){
+ function land(m,person,shoe=false,driver=null){
   if(!active||ending)return
-  let taxi=!person&&!shoe?taxiAt(m.position):null
+  let taxi=driver||(!person&&!shoe?taxiAt(m.position):null)
   const old=achievements().map(x=>x[2])
   scoreDrop(run,person,taxi,shoe,m.alt)
   if(person){
@@ -148,7 +148,7 @@ function campaign(){
    }
   }
   if(!taxi&&!person&&!shoe)crowd.nearMiss(m.position)
-  if(taxi){save.taxis++;voices.say(39,{u:m.position.x,v:m.position.z})}
+  if(taxi){save.taxis++;if(driver)motos.react(driver);else voices.say(39,{u:m.position.x,v:m.position.z})}
   if(shoe)save.shoe++
   const badge=achievements().find((a,i)=>a[2]&&!old[i])
   if(badge)note('★ '+badge[0])
@@ -158,12 +158,16 @@ function campaign(){
  }
  function seek(i){
   let best=Infinity,winner=null
-  function consider(x,z){
+  function consider(x,z,driver=null){
    let d=Math.hypot(x-p.x,z-p.z)
-   if(d<best){winner={x,z,d};best=d}
+   if(d<best){winner={x,z,d,driver};best=d}
   }
   if(i===7)consider(0,0)
   else if(i===4){
+   for(let m of motos.near)if(!run.taxis.has(m)){
+    let q=motos.lead(m)
+    consider(q.x,q.z,m)
+   }
    if(!targets.length)targets=city.traffic.filter(a=>a.vehicle[4]==='taxi')
    for(let a of targets)if(!run.taxis.has(taxiAt(a)))consider(a.x,a.z)
   }else{
@@ -189,7 +193,7 @@ function campaign(){
   if(!target){guide.textContent='Buscando objetivos…';return}
   let dir=Math.atan2(target.x-p.x,p.z-target.z)-yaw
   let hint=idx===5&&p.y<=30?'Sube a 31 m':idx===4?'Mototaxi':idx===7?'Abarca':idx===3?'Sombrero':'Peatón'
-  let actionable=idx===7?target.d<3.5:idx===4?!!taxiAt(p):target.d<.64
+  let actionable=idx===7?target.d<3.5:idx===4?(target.driver?motos.contains(target.driver,p.x-target.x,p.z-target.z):!!taxiAt(p)&&!run.taxis.has(taxiAt(p))):target.d<.64
   ready=actionable&&p.y>2.2&&!(idx===5&&p.y<=30)
   guide.innerHTML='<span style="transform:rotate('+dir+'rad)">↑</span>'+hint+' · '+(actionable&&p.y>2.2&&!(idx===5&&p.y<=30)?'¡Ahora!':target.d.toFixed(1)+' m')
  }
