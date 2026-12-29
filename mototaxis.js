@@ -64,7 +64,7 @@ function mototaxis(){
    m.prevX=m.x;m.prevZ=m.z
    const moving=Math.max(0,dt-m.hold)
    m.hold=Math.max(0,m.hold-dt)
-   if(moving)place(m,m.s+moving*m.pace)
+   if(moving)place(m,m.s+moving*m.pace*(m.chasing?1.55:1))
    if(Math.abs(m.x-p.x)<145&&Math.abs(m.z-p.z)<145)near.push(m)
   }
  }
@@ -81,14 +81,14 @@ function mototaxis(){
   return near.find(m=>contains(m,q.x-m.prevX-(m.x-m.prevX)*f,q.z-m.prevZ-(m.z-m.prevZ)*f))
  }
  function react(m){
-  const lines=t-m.last<10?[32,7,10]:[39,7,9,10,23,30]
+  const lines=t-m.last<10?[32,74,10]:[39,7,9,10,23,30]
   const id=lines[m.cries++%lines.length]
   m.last=t;m.hold=3.4;m.stain=t+8
   voices.say(id,m,'Mototaxista')
  }
  function lead(m){
   const eta=Math.sqrt(Math.max(0,p.y-2.58)*2/31)
-  return sample(m.route,m.s+Math.max(0,eta-m.hold)*m.pace)
+  return sample(m.route,m.s+Math.max(0,eta-m.hold)*m.pace*(m.chasing?1.55:1))
  }
  reset()
  return {near,fleet,validate,reset,update,react,intercept,lead,at,contains}

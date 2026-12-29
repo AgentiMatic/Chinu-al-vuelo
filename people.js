@@ -127,7 +127,7 @@ function pedestrians(){
  function clear(){
   voices.stop();hits=0;aim=false;cut=false;focus=null;until=0;near.length=0
   bubble.hidden=reticle.hidden=true;button.setAttribute('aria-pressed','false')
-  for(let a of all){a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.partner=null;a.lastAside=a.startled=-10;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;locate(a);a.prevX=a.u;a.prevZ=a.v}
+  for(let a of all){a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.partner=null;a.recognized=-100;a.lastAside=a.startled=-10;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;locate(a);a.prevX=a.u;a.prevZ=a.v}
  }
  function toggle(){
   if(walking)return
@@ -138,6 +138,9 @@ function pedestrians(){
   near.length=0
   for(let a of all){
    a.prevX=a.u;a.prevZ=a.v
+   if(a.lastCry>=0&&t-a.lastCry>9&&t-a.recognized>25&&p.y<15&&!voices.speaking&&Math.hypot(p.x-a.u,p.z-a.v)<5){
+    a.recognized=t;voices.say(68+Math.floor(Math.random()*3),a,'Te reconoció')
+   }
    let age=t-a.reaction,protest=age<2.25,run=age>=2.25&&age<5.6
    a.wait=Math.max(0,a.wait-dt)
    a.moving=!a.partner&&t-a.startled>1.3&&!protest&&(run||!a.wait)
@@ -167,6 +170,7 @@ function pedestrians(){
   const track=voiceOf(a)
   let id=bags[track][Number(t-a.lastCry<9)]()
   if(voiceLines[id]===a.cry)id=bags[track][0]()
+  if(t-a.lastCry<9&&track===2)id=world.stars>=4?72:world.stars===3?73:Math.random()<.5?71:75
   a.cry=voiceLines[id];protest(a,id,track)
   a.lastCry=t
   focus=a;until=t+2.15
@@ -194,9 +198,9 @@ function pedestrians(){
   }else if(aim){
    let h=Math.max(5.6,p.y),offset=h*.25
    C.position.set(p.x-offset*sin(yaw),h,p.z+offset*cos(yaw))
-   C.lookAt(p.x,Math.min(1.82,h-1),p.z)
+   const goal=world.aim();C.lookAt(goal.x,Math.min(1.82,h-1),goal.z)
    let eta=Math.sqrt(Math.max(0,2*(p.y-2.24)/31))
-   let onTarget=play.level?play.ready():near.some(a=>Math.hypot(a.u-p.x,a.v-p.z)<.64&&p.y>2.2)
+   let onTarget=play.level?play.ready():near.some(a=>Math.hypot(a.u-goal.x,a.v-goal.z)<.64&&p.y>2.2)
    reticle.classList.toggle('ready',onTarget)
    reticle.dataset.label=p.y<2.2?'Sube un poco':onTarget?'¡Ahora!':eta.toFixed(1)+' s'
   }

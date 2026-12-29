@@ -51,7 +51,7 @@ function render(){
  }
  street.soft(back,raw);weather.paint(g,w,h)
  function path(poly){g.beginPath();for(let v of poly)g.lineTo(v[0],v[1]);g.closePath()}
- let visible=[]
+ let visible=[];world.soft(visible,project);landmark.soft(visible,project,w,h)
  if(!walking&&!crowd.cut)visible.push([148,{haze:true}])
  if(Math.hypot(C.position.x,C.position.z+44)<250){
   for(let [q,c] of churchShell){
@@ -95,6 +95,8 @@ function render(){
  }
 continue}
  if(b.verts){path(b.verts);g.fillStyle=b.c;g.fill();g.strokeStyle=b.c;g.lineWidth=.55;g.stroke();continue}
+ if(b.icon){let size=Math.min(136,h*2.4/d);g.drawImage(b.icon,b.x-size/2,b.y-size/2,size,size);continue}
+ if(b.animal){world.paint(g,b.animal,project,h);continue}
  if(b.driver){paintMoto(g,project,b.driver);continue}
  if(b.vehicle){canvasVehicle(g,project,b.vehicle);continue}
  if(b.ped){if(!crowd.cut||d>5)crowd.paint(b,g,project,h);continue}
@@ -136,7 +138,7 @@ continue}
  if(right<0||left>w)continue
  let t=A[1]+(B[1]-A[1])*x,z=F[1]+(G[1]-F[1])*x
  let ix=x*A[2]/(B[2]*(1-x)+x*A[2]),iy=y*A[2]/(B[2]*(1-y)+y*A[2])
- g.drawImage(facades,(u+du*ix)*1254,v*2508,du*(iy-ix)*1254,dv*2508,left,t,right-left+1,z-t+1)
+ g.drawImage(facades,(u+du*ix)*1254,v*3148,du*(iy-ix)*1254,dv*3148,left,t,right-left+1,z-t+1)
  }
  if(A[2]<85){g.strokeStyle='#342a23cc';g.lineWidth=Math.min(8,h*.09/A[2]);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()}
  }
@@ -170,11 +172,18 @@ continue}
  if(weather.dusk){let warmth=g.createLinearGradient(0,horizonLine-h*.48,0,horizonLine+h*.1)
  warmth.addColorStop(0,'#56243800');warmth.addColorStop(1,'#56243855')
  g.fillStyle=warmth;g.fillRect(0,0,w,h)}
- let [X,Y,D]=project(0,0,2)
- if(D>3){g.save();g.translate(X,Y);g.rotate(shoe.rotation.z);g.scale(h/D,h/D);g.beginPath();g.ellipse(0,0,1.9,2.2,0,0,7);g.fillStyle='#93532d';g.fill();g.strokeStyle='#edc381';g.lineWidth=.35;g.beginPath();g.moveTo(-1.6,.3);g.lineTo(0,-1);g.lineTo(1.6,.3);g.stroke();g.restore()}
+
  if(crowd.cut)for(let [depth,person] of visible)if(person.ped&&depth<=5)crowd.paint(person,g,project,h)
  for(let m of [...spots,...drops]){
  let q=m.position,[u,v,d]=project(q.x,q.z,q.y);if(d<.5)continue;g.fillStyle='white';g.beginPath();g.arc(u,v,h*.28/d,0,7);g.fill()}
+ if(world.night>.05)for(let pole of poles){
+  if(Math.abs(pole.x-p.x)>70||Math.abs(pole.z-p.z)>70)continue
+  let [x,y,depth]=project(pole.x,pole.z,7.5)
+  if(depth<1||depth>90)continue
+  let light=g.createRadialGradient(x,y,0,x,y,Math.min(130,h*2.7/depth))
+  light.addColorStop(0,'#fffad9');light.addColorStop(.15,'#ffc356b0');light.addColorStop(1,'#ffad3600')
+  g.globalAlpha=world.night;g.fillStyle=light;g.fillRect(x-140,y-140,280,280);g.globalAlpha=1
+ }
  if(!bird.visible&&!walking)return
  if(walking){
  let y=h*(.5+Math.tan(pitch)*.94)
@@ -183,7 +192,12 @@ continue}
  g.fillStyle=mist;g.fillRect(0,y-h*.08,w,h*.16)
  return
  }
- let [x,y]=project(p.x,p.z,p.y),size=Math.min(w*.49,h*.42)
+ let [x,y]=project(p.x,p.z,p.y),size=Math.min(w*.49,h*.42)*(world.fall?1.2:1)
+ if(launchView){
+  const [u,v,d]=project(home.x-.12,home.z+.45,home.y-.59)
+  size+=(h*3.34/d-size)*launchView
+  y+=(v-size*.135-y)*launchView
+ }
  g.save();g.translate(x,y);g.rotate(-bird.rotation.z);g.drawImage(pigeon(),-size/2,-size*.265,size,size*.53);g.restore()
 }
 return {domElement:el,setPixelRatio(){},setSize(w,h){el.width=w;el.height=h},render}

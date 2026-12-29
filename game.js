@@ -1,6 +1,7 @@
 const T=THREE,$=id=>document.getElementById(id),S=new T.Scene,C=new T.PerspectiveCamera(56,1,.12,700),R=renderer()
 document.body.append(R.domElement)
-function resize(){C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setPixelRatio(Math.min(devicePixelRatio,1.6));R.setSize(innerWidth,innerHeight)}
+let qualityScale=1.6
+function resize(){C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setPixelRatio(Math.min(devicePixelRatio,qualityScale));R.setSize(innerWidth,innerHeight)}
 onresize=resize;resize()
 const pi=Math.PI,{sin,cos}=Math
 let seed=15,rand=()=>((seed=seed*16807%2147483647)/2147483647),pick=a=>a[Math.floor(rand()*a.length)]
@@ -19,13 +20,14 @@ for(let a of homes)if(a.reduce((s,[x,z],i)=>s+x*a[(i+1)%a.length][1]-z*a[(i+1)%a
 for(let list of [homes,roads.map(r=>r[2]),parks.map(r=>r[1]),[grove]])for(let pts of list)for(let q of pts)q[0]*=-1
 const compressed=assets()
 
-solid(0,0,6,6,1.5);cyl(0x827765,0,.75,0,6,1.5,6)
+
 const segments=[]
 for(let [name,w,pts] of roads)for(let i=1;i<pts.length;i++){
  let [x,z]=pts[i-1],[u,v]=pts[i],l=Math.hypot(u-x,v-z),a=Math.atan2(u-x,v-z)
  segments.push([x,z,u-x,v-z,l,name])
 }
 const {terrain,blocks,layers,geo,crowns,sprite,el:facades,roofs,mango}=town()
+shopDetails()
 const churchShell=parish()
 const poles=utilities()
 for(let [geo,all] of batch){
@@ -33,11 +35,8 @@ for(let [geo,all] of batch){
  for(let pair of all){let e=pair[0].elements,k=Math.floor(e[12]/100)+','+Math.floor(e[14]/100);(chunks[k]??=[]).push(pair)}
  for(let list of Object.values(chunks)){let mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial(),list.length);list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});mesh.castShadow=mesh.receiveShadow=true;S.add(mesh)}
 }batch.clear()
-const shoe=group();shoe.position.y=1.5
-ball(0x49291c,0,.5,0,5,1.1,7,shoe)
-ball(0xd58a39,0,.8,0,4.9,.85,6.9,shoe)
-for(let s of [-1,1]){box(wood,s*1.12,1.67,-.7,2.95,.38,1.55,shoe,-s*.56,s*.47);box(0xffb233,s*1.12,1.8,-.7,3,.1,.25,shoe,-s*.56,s*.47)}
-box(wood,0,1.7,-1.36,.52,1.35,.5,shoe)
+const landmark=monument(),{shoe,home,pedestal}=landmark
+let launchView=1
 const {bird,pose}=paloma()
 const shadow=cyl(0x2f3737,0,0,0,1.7,.025,1.2,S);shadow.material.transparent=true;shadow.material.opacity=.36
 let keys={},jx=0,jy=0,yaw=0,speed=0,t=0,hit=0,count=0,last=-1,p=bird.position,drops=[],spots=[],timer
@@ -48,12 +47,23 @@ let horizon=true,view=1
 $('look').setAttribute('aria-pressed','true')
 $('look').onclick=()=>{horizon=!horizon;$('look').setAttribute('aria-pressed',String(horizon));$('look').blur();note(horizon?'Vista del horizonte':'Vista aérea')}
 $('walk').onclick=()=>{streetMode();$('walk').blur()}
+R.domElement.addEventListener?.('webglcontextlost',e=>{e.preventDefault();note('Recuperando el mapa…')})
+R.domElement.addEventListener?.('webglcontextrestored',()=>{resize();note('Mapa recuperado')})
 R.domElement.onpointerdown=e=>{if(walking){R.domElement.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}}
 R.domElement.onpointermove=e=>{if(!drag||!walking)return;yaw-=(e.clientX-drag[0])*.004;pitch=Math.max(-.59,Math.min(.56,pitch+(e.clientY-drag[1])*.003));drag=[e.clientX,e.clientY]}
 R.domElement.onlostpointercapture=()=>drag=null
 const parked=new Map(),motos=mototaxis(),renderMotos=motoRenderer()
 const localScan=scans(),crowd=pedestrians(),city=district(),film=cinema()
-const health=flightHealth()
+const health=flightHealth(),world=sabana()
+let climb=0,bank=0,flap=0
+function resolution(){
+ qualityScale=[.85,1.45,2][world.quality]
+ if(typeof innerWidth==='number')resize()
+ if(R.shadowMap)R.shadowMap.enabled=world.quality>0
+}
+resolution();$('day').onclick=world.change
+setTimeout(()=>{$('loading').hidden=true},8000)?.unref?.()
+
 let wallContact=null
 function showHealth(){
  const hp=health.hp
@@ -62,13 +72,14 @@ function showHealth(){
  $('lifeText').textContent=(health.healing&&hp<100?'+ ':'')+hp
  $('health').setAttribute('aria-label','Vida '+hp+' de 100')
 }
-function reset(){motos.reset();wallContact=null;health.reset();showHealth();$('bruise').hidden=true;crowd.clear();if(walking)streetMode();p.set(0,10,24);speed=yaw=jx=jy=0;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=1.5;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
+function reset(){world.reset();climb=bank=flap=0;motos.reset();wallContact=null;health.reset();showHealth();$('bruise').hidden=true;crowd.clear();if(walking)streetMode();p.set(home.x,home.y,home.z);yaw=home.yaw;launchView=view=1;horizon=true;$('look').setAttribute('aria-pressed','true');speed=jx=jy=pitch=0;drag=null;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=pedestal;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
 reset();$('reset').onclick=()=>{reset();$('reset').blur()}
-function fire(){if(walking||health.delay||play.blocked()||p.y<.63||t-last<(play.variant===3?.20:.35))return;last=t;let m=ball(0xfffbea,p.x,p.y-.42,p.z,.48,.75,.48,S);m.v=0;m.alt=p.y;drops.push(m);count++;play.shot()}
+function fire(){if(walking||world.fall||world.replay||health.delay||play.blocked()||p.y<.63||t-last<(play.variant===3?.20:.35))return;last=t;let m=ball(0xfffbea,p.x,p.y-.42,p.z,.48,.75,.48,S);m.v=0;m.vx=sin(yaw)*speed*.72;m.vz=-cos(yaw)*speed*.72;m.alt=p.y;drops.push(m);count++;play.shot()}
 function key(k,v){if(v&&!keys[k]&&k===' ')fire();keys[k]=v}
 onkeydown=e=>{
+if(world.replay)return
 if(e.key==='Escape'){if(!e.repeat)play.escape();return}
-if(play.menu)return
+if(play.menu||world.fall||world.replay)return
 if(e.key===' '&&e.repeat){e.preventDefault();return}
 if(e.key.toLowerCase()==='f'&&!e.repeat)crowd.toggle()
 if(e.key.toLowerCase()==="c"&&!e.repeat&&!walking)$('look').click();if(e.key.toLowerCase()==="v"&&!e.repeat)streetMode();if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault();key(e.key.toLowerCase(),true)}
@@ -84,6 +95,16 @@ pad.onpointermove=e=>{if(!pad.hasPointerCapture(e.pointerId))return
 pad.onlostpointercapture=()=>{jx=jy=0;$('stick').style.transform=''}
 
 const play=campaign()
+for(const [i,id] of ['olimpica','ara'].entries())$(id).onclick=()=>{
+ if(world.fall||world.replay||play.level)return
+ if(walking)streetMode()
+ if(crowd.aim)crowd.toggle()
+ const s=shops[i],[x,z,X,Z]=s.edge
+ speed=climb=bank=0;yaw=i?0:pi;keys={}
+ p.set((x+X)/2,4,(z+Z)/2+(i?12:-10))
+ horizon=true;$('look').setAttribute('aria-pressed','true')
+ $('close').click();note(s.name+' · '+s.address+' · Recreación')
+}
 function vehicleKey(x,z){return Math.floor(x/12)*10000+Math.floor(z/12)}
 function ground(x,z){let y=Math.max(terrain(x,z),localScan.height(x,z));for(let a of solids)if(Math.abs(x-a.x)<a.w&&Math.abs(z-a.z)<a.d)y=Math.max(y,a.h)
  for(let a of parked.get(vehicleKey(x,z))||[]){let u=x-a.x,v=z-a.z
@@ -92,7 +113,7 @@ function ground(x,z){let y=Math.max(terrain(x,z),localScan.height(x,z));for(let 
 const g=$('map').getContext('2d')
 let outlines=false
 $('map').onclick=()=>{outlines=!outlines;note(outlines?'Verde · OSM     Azul · Microsoft':'Mapa de calles')}
-function hud(){showHealth();maps();if(!$('report').hidden)city.info();
+function hud(){world.hud();showHealth();maps();if(!$('report').hidden)city.info();
 g.fillStyle='#efe4c9';g.fillRect(0,0,240,240);g.save();g.translate(120,120);g.rotate(-yaw);g.translate(-p.x,-p.z)
 function path(pts){g.beginPath();for(let a of pts)g.lineTo(...a)}
 for(let [n,pts] of parks){path(pts);g.fillStyle='#86bb72';g.fill()}
@@ -102,33 +123,40 @@ g.fillStyle='#ac744f';for(let b of blocks)if(b.parish){path(b.pts);g.fill()}
 g.fillStyle='#ed972a';g.beginPath();g.arc(0,0,7,0,7);g.fill()
 for(let m of motos.near){g.fillStyle=m.hold?'#ae2d1a':'#db9413';g.fillRect(m.x-2.5,m.z-2.5,5,5)}
 for(let a of crowd.near){g.fillStyle=a.smear>t?'#d52c22':'#953c64';g.beginPath();g.arc(a.u,a.v,3,0,7);g.fill()}
-play.drawMap(g);g.restore();g.fillStyle='#114544';path([[120,102],[133,134],[120,128],[107,134]]);g.fill()
+world.map(g);play.drawMap(g);g.restore();g.fillStyle='#114544';path([[120,102],[133,134],[120,128],[107,134]]);g.fill()
 let best=1e6,title='Chinú · Córdoba'
 for(let [x,z,a,b,l,n] of segments){if(!n)continue;let u=Math.min(1,Math.max(0,((p.x-x)*a+(p.z-z)*b)/l/l)),d=Math.hypot(p.x-x-u*a,p.z-z-u*b);if(d<best){best=d;title=n}}
 $('zone').textContent=Math.abs(p.x)<31&&p.z>-105&&p.z<30?(p.z< -42&&Math.abs(p.x)<17?'San Francisco de Asís':'Parque principal'):title
-$('flightInfo').textContent='↑ '+Math.floor(p.y)+' m　🎯 '+crowd.hits+'/'+count}
+$('flightInfo').textContent='↑ '+Math.floor(p.y)+' m · '+Math.round(Math.hypot(speed,climb)*3.6)+' km/h　🎯 '+crowd.hits+'/'+count}
 let prev=performance.now(),next=0
 function frame(now){
+if(world.replay){world.replayFrame(Math.min(.1,(now-prev)/1000));play.sync(now);prev=now;requestAnimationFrame(frame);return}
 play.tick(now)
 if(play.frozen){prev=now;requestAnimationFrame(frame);return}
 let dt=Math.min(.08,(now-prev)/1000);prev=now;t+=dt
 motos.update(dt)
 let turn=jx+ +(keys.d||keys.arrowright||0)- +(keys.a||keys.arrowleft||0),up=+(keys.arrowup||keys.e||0)- +(keys.arrowdown||keys.q||0)
-yaw+=turn*dt*1.85
-let target=jy*24+(keys.w?keys.shift?42:22:0)-(keys.s?12:0)
+world.tick(dt,up)
+if(world.fall){turn=up=bank=0;climb=0;world.tumble(dt);if(play.frozen){requestAnimationFrame(frame);return}}
+bank+=(turn-bank)*(1-Math.exp(-10*dt))
+yaw+=bank*dt*1.96/(1+Math.abs(speed)*.013)
+let target=jy*(jy>.85?34:22)+(keys.w?keys.shift?42:22:0)-(keys.s?12:0)
 if(play.variant===2&&!walking)target*=1.25
 if(walking)target=Math.max(-4,Math.min(5.5,target))
 if(crowd.aim&&!walking)target*=.21
 if(!walking&&health.delay)target*=.28
-speed+=(target-speed)*Math.min(1,dt*5)
+if(!walking)target*=world.power
+if(world.fall)target=0
+speed+=(target-speed)*(1-Math.exp(-dt*(walking?7:target*speed<0?6:target===0?3.8:2.65)))
+climb+=((up*11*(play.variant===1?1.35:1)*world.power)-climb)*(1-Math.exp(-dt*8))
 let dx=sin(yaw),dz=-cos(yaw)
 // Sweep the flight path so a fast bird cannot skip a narrow vehicle in one frame.
 let travel=speed*dt,steps=Math.max(1,Math.ceil(Math.abs(travel)/.35))
 let height=ground(p.x,p.z),oldY=p.y
-const canHit=!walking&&play.vulnerable
+const canHit=!walking&&!world.fall&&play.vulnerable
 let loss=0
 if(walking)p.y=1.74
-else p.y=Math.min(109,Math.max(height+.59,p.y+up*dt*11*(play.variant===1?1.35:1)))
+else p.y=Math.min(109,Math.max(height+.59,p.y+climb*dt))
 health.advance(dt,canHit&&up<0?oldY-p.y:0)
 if(canHit&&up<0&&p.y<=height+.591)loss=health.impact(0,true)
 if(wallContact&&Math.hypot(p.x-wallContact.x,p.z-wallContact.z)>1.5)wallContact=null
@@ -141,7 +169,7 @@ for(let step=0;step<steps&&travel!==0;step++){
  if(top+.58>p.y){
   if(canHit&&!loss&&!wallContact)loss=health.impact(speed)
   if(canHit)wallContact={x:p.x,z:p.z}
-  speed=loss?-speed*.22:0
+  speed=0
   if(!loss&&!health.delay&&$('msg').hidden)note(walking?'Gira o vuelve a volar':'Sube para pasar por encima')
   break
  }
@@ -150,41 +178,68 @@ for(let step=0;step<steps&&travel!==0;step++){
 let h=height,land=p.y<h+.62
 if(loss){
  showHealth()
- if(!health.hp){play.crash();prev=now;requestAnimationFrame(frame);return}
+ world.hit(land&&up<0?'Aterrizaje brusco':'Choque',loss);climb=0;speed=0
  note('¡Porrazo! −'+loss+' de vida · '+health.delay.toFixed(1)+' s sin disparar')
 }
 health.recover(dt,canHit&&land&&Math.abs(speed)<.6)
 $('bruise').hidden=!health.delay
 if(health.delay)$('bruise').style.opacity=Math.min(.86,health.delay*1.4)
 shadow.position.set(p.x,h+.03,p.z)
-bird.rotation.set(up*.14,-yaw,-turn*.3,'YXZ')
+bird.rotation.set(climb*.017,-yaw,-bank*(.23+Math.abs(speed)*.009),'YXZ')
 
-pose(t*(up>0?17:11),land,speed>12&&!up,turn)
+flap+=dt*(11+Math.max(0,climb)*.7+Math.abs(speed)*.08);pose(flap,land,speed>12&&!up,bank)
 tailMotion()
 function tailMotion(){bird.children[1].scale.x=1+Math.abs(turn)*.48}
 crowd.update(dt)
 if(keys[" "])fire()
-for(let m of drops.slice()){let oldY=m.position.y;m.position.y-=(m.v+=dt*31)*dt;let q=m.position,f=ground(q.x,q.z)
+for(let m of drops.slice()){let oldY=m.position.y,oldX=m.position.x,oldZ=m.position.z
+ let vx=m.vx+world.wind,vz=m.vz
+ let q=m.position,f=0
+ const slices=Math.max(1,Math.ceil(Math.hypot(vx,vz)*dt/.35))
+ let flight=dt
+ for(let j=1;j<=slices;j++){
+  const u=dt*j/slices
+  q.set(oldX+vx*u,oldY-m.v*u-15.5*u*u,oldZ+vz*u)
+  f=ground(q.x,q.z)
+  if(q.y<=f+.25){flight=u;break}
+ }
+ m.v+=dt*31
+ const end=q.clone()
+ function cross(y){
+  let k=Math.max(0,Math.min(1,(oldY-y)/Math.max(.00001,oldY-end.y)))
+  q.set(oldX+vx*flight*k,end.y,oldZ+vz*flight*k)
+ }
+ cross(2.16)
 const driver=play.vulnerable&&motos.intercept(q,oldY)
 if(driver&&f<1.91){play.land(m,null,false,driver);drops.splice(drops.indexOf(m),1);S.remove(m);m.material.dispose();continue}
-let victim=play.vulnerable&&crowd.impact(q,oldY)
+cross(1.82)
+let victim=play.vulnerable&&f<1.7&&crowd.impact(q,oldY)
 if(victim){play.land(m,victim);drops.splice(drops.indexOf(m),1);S.remove(m);m.material.dispose();continue}
+q.copy(end)
 if(q.y<f+.25||Math.hypot(q.x,q.z)<3.5&&q.y<4){
 play.land(m,null,Math.hypot(q.x,q.z)<3.5)
 if(Math.hypot(q.x,q.z)<3.5){hit=3;note('¡Se fue la abarca! 🩴')}
 q.y=f+.06;m.scale.set(1.85,.1,1.55);spots.push(m);drops.splice(drops.indexOf(m),1);if(spots.length>35){let old=spots.shift();S.remove(old);old.material.dispose()}}}
-if(hit>0){hit=Math.max(0,hit-dt);shoe.rotation.z=Math.min(1,(3-hit)*2,hit*2)*1.48;shoe.position.y=1.5+Math.sin(shoe.rotation.z)*2}
+if(hit>0){hit=Math.max(0,hit-dt);shoe.rotation.z=Math.min(1,(3-hit)*2,hit*2)*1.48;shoe.position.y=pedestal+Math.sin(shoe.rotation.z)*2}
 
 let dist=C.aspect<.8?14:9.2
 view+=(+horizon-view)*Math.min(1,dt*5)
 let follow=.67-.42*view
 for(let i=1.6;i<dist;i+=.55)if(ground(p.x-dx*i,p.z-dz*i)>p.y+follow*i){dist=Math.max(2,i-.6);break}
 C.position.set(p.x-dx*dist,p.y+dist*follow,p.z-dz*dist)
-C.lookAt(p.x+dx*5,p.y-.55+1.65*view,p.z+dz*5)
+const lookTarget=new T.Vector3(p.x+dx*5,p.y-.55+1.65*view,p.z+dz*5)
+if(launchView){
+ if(walking||crowd.aim||!horizon||Math.abs(p.x-home.x)+Math.abs(p.z-home.z)>18)launchView=0
+ else if(launchView<1||turn||up||speed||world.fall)launchView=Math.max(0,launchView-dt*1.8)
+ const radius=Math.max(9,12.4/C.aspect),blend=launchView*launchView*(3-2*launchView)
+ C.position.lerp(new T.Vector3(-.15-.52*radius,3.35+.09*(radius-8),5.5+.854*radius),blend)
+ lookTarget.lerp(new T.Vector3(-.15,2.32,5.5),blend)
+}
+C.lookAt(lookTarget)
 if(walking){
  C.position.set(p.x,1.74,p.z);C.lookAt(p.x+dx,1.74+Math.tan(pitch),p.z+dz)
 }
-crowd.camera();play.project();crowd.render();renderMotos();street.update();weather.update()
+crowd.camera();world.view();play.project();crowd.render();renderMotos();street.update();weather.update()
 if(t>next){hud();next=t+.1}
 film();requestAnimationFrame(frame)}
 requestAnimationFrame(frame)
