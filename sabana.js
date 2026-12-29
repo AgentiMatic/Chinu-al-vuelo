@@ -74,6 +74,7 @@ function sabana(){
   trail=[];clip=[];near.length=0;for(let a of items)a.cool=0
   for(let m of pool)m.visible=false
   for(let a of actors){a.x=a.homeX;a.z=a.homeZ;a.y=a.kind==='Dron'||a.kind==='Gavilán'?22:0;a.active=false;a.root.visible=false}
+  fauna.reset()
   for(let m of motos.fleet)m.chasing=false
   $('cinematic').hidden=true;hud()
  }
@@ -126,6 +127,7 @@ function sabana(){
    C.rotateZ(.083*sin(age*32)*Math.exp(-age*4))
    C.updateMatrixWorld()
   }
+  fauna.warning()
   if(!walking&&!replay&&play.playing){
    trail.push([t,p.clone(),bird.rotation.clone(),C.position.clone(),C.quaternion.clone(),bird.visible,drops.map(m=>m.position.clone()),$('flip').hidden?null:[$('flip').style.left,$('flip').style.top,$('flip').style.transform]])
    while(trail.length>2&&trail[0][0]<t-3.6)trail.shift()
@@ -134,6 +136,7 @@ function sabana(){
  }
  function startReplay(){
   if(clip.length<2||fall)return
+  $('hawkArc').hidden=$('hawkLabel').hidden=true
   replay=.001;voices.pause();$('cinematic').hidden=false;$('cinematic').textContent='Repetición · ½×'
  }
  const ghosts=[]
@@ -172,7 +175,7 @@ function sabana(){
   }
   pickups(dt);climate(dt);pursuit(dt)
  }
- const actors=[],hemi=S.children.find(m=>m.isHemisphereLight)
+ const fauna=wildlife(),actors=[],hemi=S.children.find(m=>m.isHemisphereLight)
  const presets=['Automático','Día','Atardecer','Noche','Aguacero']
  const glow=[]
  if(R.isWebGLRenderer){
@@ -218,7 +221,7 @@ function sabana(){
    let part=ball(c,x,y,z,w,h,d,root,tilt)
    a.parts.push({c,x,y,z,w,h,d,part});return part
   }
-  let black=0x252529,coat=kind==='Gato'?0xc58346:0x875634
+  let black=0x252529
   if(kind==='Dron'){
    form(0xe6e7e0,0,0,0,.74,.26,.44);form(black,0,-.13,.19,.19,.19,.2)
    for(let f of [-1,1])for(let s of [-1,1]){
@@ -226,23 +229,11 @@ function sabana(){
     form(black,.32*f,.15,.56*s,.57,.03,.1)
     form(f<0?0xf03525:0x22efb7,.32*f,.07,.56*s,.1,.09,.1)
    }
-  }else if(kind==='Gavilán'){
-   form(0x764329,0,0,0,.33,.32,.92);form(0xc79153,0,.09,.38,.31,.3,.37)
-   form(0xffb83a,0,.05,.58,.13,.09,.21)
-   for(let s of [-1,1])form(0x51372a,s*.55,0,0,1.33,.12,.43)
   }else if(kind==='Policía'){
    form(0x35412a,0,1.1,0,.52,.76,.34);form(0xd7fb52,0,1.27,0,.55,.36,.38)
    form(0x925433,0,1.62,.01,.32,.36,.33);form(0x243428,0,1.79,.03,.4,.14,.46)
    for(let s of [-1,1]){form(0x283429,.13*s,.47,0,.2,.86,.24);form(0x35442c,.28*s,1.18,.09,.17,.54,.19)}
-  }else{
-   form(coat,0,.49,0,.37,.42,.85);form(coat,0,.71,.36,.39,.38,.37);form(black,0,.66,.57,.14,.1,.13)
-   form(coat,0,.67,-.44,.07,.46,.08)
-   for(let s of [-1,1]){
-    form(black,s*.13,.86,.35,.1,.18,.13,s*.31)
-    for(let j of [-1,1])form(coat,s*.115,.26,.26*j,.118,.5,.13)
-   }
-   if(kind==='Gato')root.scale.setScalar(.64)
-  }
+  }else fauna.rig(a)
   root.visible=false;actors.push(a)
  }
  for(let i=0;i<9;i++)actor(i%2?'Gato':'Perro',i%2?-16:17,24-i*7,0)
@@ -250,34 +241,48 @@ function sabana(){
  function pursuit(dt){
   for(let a of actors){
    let drone=a.kind==='Dron',hawk=a.kind==='Gavilán',cop=a.kind==='Policía',air=drone||hawk
-   a.active=drone?heat>16:cop?heat>12:hawk?heat>6||clock%75>57:true
+   a.active=drone?heat>16:cop?heat>12:hawk?fauna.approach(play.elapsed):true
    a.root.visible=a.active&&Math.hypot(a.x-p.x,a.z-p.z)<125
    if(!a.active)continue
-   let chasing=air||cop||Math.hypot(p.x-a.x,p.z-a.z)<14&&p.y<3.6
-   let x=chasing?p.x:a.homeX+sin(clock*.42+a.id)*6,z=chasing?p.z:a.homeZ+cos(clock*.33)*4
+   if(!air&&!cop){
+    const bite=fauna.patrol(a,dt,clock)
+    a.active=a.root.visible=!!a.route
+    if(!a.active)continue
+    a.root.position.set(a.x,a.y+riseAt(a.x,a.z),a.z);a.root.rotation.y=a.angle
+    if(bite&&clock>nextAlert&&!fall&&!walking){strike(a.kind,12);nextAlert=clock+7}
+    continue
+   }
+   let x=p.x,z=p.z
    let d=Math.hypot(x-a.x,z-a.z)
-   if((air||cop)&&d>85){
+   if(hawk&&(a.leaving||d>85)){
+    a.leaving=true;a.x+=sin(a.angle)*dt*17;a.z+=cos(a.angle)*dt*17;a.y+=dt*6
+    a.root.position.set(a.x,a.y+riseAt(a.x,a.z),a.z);a.pose(clock)
+    continue
+   }
+   if(d>85){
     const candidate=crowd.near.find(q=>Math.hypot(x-q.u,z-q.v)>22&&Math.hypot(x-q.u,z-q.v)<40&&ground(q.u,q.v)<.5)
     if(candidate){a.x=candidate.u;a.z=candidate.v;d=28}
     else if(air){a.x=x-21;a.z=z+11;d=24}
    }
    a.angle=Math.atan2(x-a.x,z-a.z)
-   let step=Math.min(d,(drone?24:hawk?16:cop?5:chasing?4:1)*dt)
+   let step=Math.min(d,(drone?24:hawk?16:5)*dt)
    let X=a.x+sin(a.angle)*step,Z=a.z+cos(a.angle)*step,H=ground(X,Z)
    if(air||H<.55){a.x=X;a.z=Z}
    else if(ground(X,a.z)<.55)a.x=X
    else if(ground(a.x,Z)<.55)a.z=Z
    a.y=air?Math.max(H+1.5,a.y+Math.max(-dt*8,Math.min(dt*8,p.y+.23-a.y))):.1
    a.root.position.set(a.x,a.y+riseAt(a.x,a.z),a.z);a.root.rotation.y=a.angle
-   for(let [i,q] of a.parts.entries()){
-    if(hawk&&i>2)q.part.rotation.z=(i===3?-1:1)*sin(t*9)*.44
+   if(hawk)a.pose(clock)
+   else for(let [i,q] of a.parts.entries()){
     if(drone&&q.w===.57)q.part.rotation.y=t*56
     if(!air&&q.y<.5)q.part.rotation.x=sin(t*12+i*pi)*.5
    }
-   if(chasing&&d<1.5&&p.y-a.y<(air?1:cop?2.3:1.1)&&a.y-p.y<1&&clock>nextAlert&&!fall&&!walking){
+   if(hawk&&d<1.5&&Math.abs(p.y-a.y)<1)a.leaving=true
+   if(d<1.5&&p.y-a.y<(air?1:cop?2.3:1.1)&&a.y-p.y<1&&clock>nextAlert&&!fall&&!walking){
     strike(a.kind,drone?20:12);nextAlert=clock+7
    }
   }
+  fauna.sync()
   for(let m of motos.near){
    let dist=Math.hypot(m.x-p.x,m.z-p.z)
    if(heat>8&&dist<35&&dist>2&&!m.hold&&(p.x-m.x)*m.a+(p.z-m.z)*m.b>0)m.chasing=true
@@ -295,6 +300,35 @@ function sabana(){
   }
  }
  function paint(g,a,project,h){
+  if(a.fauna){
+   a.root.updateMatrixWorld(true)
+   const parts=[]
+   for(const q of a.parts){
+    const e=q.part.matrixWorld.elements
+    const center=project(e[12],e[14],e[13]-riseAt(a.x,a.z))
+    const [x,y,d]=center
+    if(d<.3)continue
+    let A=0,B=0,D=0
+    for(let i of [0,4,8]){
+     const [u,v]=project(e[12]+e[i]*.5,e[14]+e[i+2]*.5,e[13]-riseAt(a.x,a.z)+e[i+1]*.5)
+     A+=(u-x)**2;B+=(u-x)*(v-y);D+=(v-y)**2
+    }
+    const delta=Math.hypot(A-D,2*B)
+    parts.push({x,y,d,w:Math.sqrt((A+D+delta)/2),r:Math.sqrt(Math.max(.04,(A+D-delta)/2)),angle:.5*Math.atan2(2*B,A-D),q})
+   }
+   for(const {x,y,w,r,angle,q} of parts.sort((a,b)=>b.d-a.d)){
+    g.save();g.translate(x,y);g.rotate(angle)
+    const gradient=g.createLinearGradient(0,-r,0,r)
+    gradient.addColorStop(0,q.color.getStyle());gradient.addColorStop(1,q.color.clone().multiplyScalar(.39).getStyle())
+    g.fillStyle=gradient;g.beginPath();g.ellipse(0,0,w,r,0,0,2*pi);g.fill()
+    if(q.tex!==3&&w>3){
+     g.clip();g.strokeStyle='#28190b66';g.lineWidth=Math.max(.6,w*.044)
+     for(let j=-3;j<=3;j++){g.beginPath();g.moveTo(j*w/4,-r);g.lineTo(j*w/4+w*.13,r*.42);g.stroke()}
+    }
+    g.restore()
+   }
+   return
+  }
   for(let q of a.parts){
    let [x,y,d]=project(a.x+q.x*cos(a.angle)+q.z*sin(a.angle),a.z+q.z*cos(a.angle)-q.x*sin(a.angle),a.y+q.y)
    if(d<.3)continue

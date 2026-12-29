@@ -93,7 +93,6 @@ function cinema(){
  const jitter=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]]
  return ()=>{
   let moved=[landmark.sign,landmark.plinth,bird,shadow,...drops,...spots]
-  const perchOffset=.27*launchView;bird.position.y-=perchOffset
   let groundY=riseAt(C.position.x,C.position.z)
   C.position.y+=groundY;C.updateMatrixWorld()
   for(let m of moved)m.position.y+=riseAt(m.position.x,m.position.z)
@@ -118,7 +117,6 @@ function cinema(){
    ;[prev,next]=[next,prev];frame++
    if(still)C.clearViewOffset()
   }
-  bird.position.y+=perchOffset
   for(let m of moved)m.position.y-=riseAt(m.position.x,m.position.z)
   C.position.y-=groundY
  }

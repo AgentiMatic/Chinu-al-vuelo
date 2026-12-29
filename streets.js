@@ -149,16 +149,18 @@ function streetPoint(){
  return point
 }
 function streetMode(){
- walking=!walking
+ walking=!walking;firstPerson=false
  if(walking){
   let r=streetPoint()
   if(r){
-   p.set(r.u,1.74,r.v);let f=Math.atan2(r.a,-r.b);yaw=cos(f-yaw)<0?f+pi:f
+   p.set(r.u,ground(r.u,r.v)+.59,r.v);let f=Math.atan2(r.a,-r.b);yaw=cos(f-yaw)<0?f+pi:f
    if(Math.abs(p.z-39)<3&&Math.abs(p.x)<25)yaw=1.54
   }
-  note('Vista a pie · Arrastra para mirar')
+  note('A pie · Cambia de cámara con ◩ o C')
  }else{p.y=Math.max(14,ground(p.x,p.z)+5);note('Vuelo libre')}
- speed=0;pitch=0;bird.visible=shadow.visible=!walking
+ speed=climb=pitch=0;bird.visible=shadow.visible=true
+ $('look').setAttribute('aria-label',walking?'Cambiar cámara a pie':'Cambiar ángulo de vuelo')
+ $('look').setAttribute('aria-pressed',String(walking||horizon))
  $('walk').textContent=walking?'Volar':'A pie'
  document.body.classList.toggle('walking',walking)
 }
