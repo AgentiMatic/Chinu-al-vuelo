@@ -1,5 +1,5 @@
 function paloma(){
- const bird=group(),wings=[],wrists=[],head=group(bird),tail=group(bird)
+ const bird=group(),body=group(bird),folded=group(body),legs=[],wings=[],wrists=[],head=group(body),tail=group(body)
  const ink=0x222432,ash=0x8791a0
  function surface(parent,U,V,fn){
  let xyz=[],rgb=[],idx=[]
@@ -20,7 +20,7 @@ function paloma(){
  return [x+(X-x)*v+a*w,y+(Y-y)*v+.03*(1-d*d)+.04*sin(pi*v),z+(Z-z)*v+b*w,bar&&v>.69?ink:c,tint]})
  }
  let rings=[[-1.02,.17,.035,.05,0x35414a],[-.91,.15,.21,.2,0x333e4b],[-.76,.11,.265,.29,0x234942],[-.62,.06,.31,.33,0x48415a],[-.43,.02,.37,.365,0x54606d],[-.2,0,.398,.39,0x687685],[.06,0,.38,.36,0x798695],[.35,-.018,.32,.30,0x65717e],[.62,-.04,.265,.19,0x57616f],[.87,-.05,.18,.1,0x3a4151],[1,-.06,.015,.015,ink]]
- surface(bird,44,60,(u,v)=>{
+ surface(body,44,60,(u,v)=>{
  let f=v*10,i=Math.min(9,Math.floor(f)),a=rings[i],b=rings[i+1],mix=k=>a[k]+(b[k]-a[k])*(f-i),theta=u*2*pi
  return [mix(2)*sin(theta),mix(1)+mix(3)*cos(theta),mix(0),new T.Color(a[4]).lerp(new T.Color(b[4]),f-i),.91+.16*rand()+.035*cos(theta*18)]})
  head.position.set(0,.29,-.88)
@@ -34,7 +34,7 @@ function paloma(){
  smooth(head,0xd47d35,s*.213,.038,-.181,.044,.103,.108)
  smooth(head,0x110f12,s*.231,.038,-.185,.022,.068,.069)
  smooth(head,0xffffff,s*.241,.052,-.196,.008,.019,.019)
- let arm=group(bird),tip=group(arm);wings.push(arm);wrists.push(tip)
+ let arm=group(body),tip=group(arm);wings.push(arm);wrists.push(tip)
  arm.position.set(s*.24,.10,-.17);tip.position.set(s*1.03,.037,-.215)
  for(let i=0;i<10;i++){
  let f=i/9
@@ -48,12 +48,75 @@ function paloma(){
  for(let i=0;i<10;i++){let f=i/9
  feather(tip,s*.02,.055,-.076,s*(1.13-.88*f),-.01,.22+.53*f,.093,0x566372)}
  smooth(arm,0x8994a4,s*.53,.128,-.123,1.3,.16,.43).rotation.y=s*.18
- for(let i=0;i<3;i++)smooth(bird,0xae6158,s*(.13+i*.031),-.29,.465,.037,.055,.31)
+ // Fold primaries along the flank, clear of the legs.
+ surface(folded,32,42,(u,v)=>{
+  const theta=u*2*pi,r=Math.pow(sin(pi*v),.65)
+  const shaft=.12+.25*(1-v),line=sin(15*theta+v*3)
+  const bar=v>.5&&v<.77&&sin((v+.034*cos(theta))*49)>.08
+  return [s*(shaft+.14*r*sin(theta)),.035+.288*r*cos(theta)-.065*v,-.56+1.76*v,
+   bar?ink:v>.74?0x505868:ash,.92+.085*line+.053*sin(41*theta)]
+ })
+ const foot=group(bird)
+ const thigh=smooth(bird,0x596472,0,0,0,.137,.2,.15)
+ const shank=smooth(bird,0xb96560,0,0,0,.055,.23,.054)
+ const joint=smooth(bird,0xa5504d,0,0,0,.075,.076,.075)
+ for(let j=-1;j<=1;j++){
+  const toe=smooth(foot,0xd77d70,j*.049,0,-.083,.036,.039,j?.19:.236)
+  toe.rotation.y=-j*.52
+  smooth(foot,0x553a3c,j*.095,-.002,j?-.168:-.201,.027,.026,.059).rotation.y=-j*.52
  }
- function pose(phase,land,glide,turn){
- let lift=land?-.98:glide?.14+.068*sin(phase):.18+.59*sin(phase)
- wings.forEach((arm,i)=>{let s=i?1:-1;arm.rotation.order='YXZ';arm.rotation.z=s*lift;arm.rotation.y=-s*(land?1.2:.04);wrists[i].rotation.z=s*(land?.48:glide?-.15:-.28*cos(phase));wrists[i].rotation.y=-s*(land?1.65:glide?.04:.14+.1*sin(phase))})
- head.rotation.y=-turn*.46+.11*sin(t*1.85);head.rotation.x=land?.39:.09;tail.rotation.x=land?.15:-.07+.06*sin(phase)
+ smooth(foot,0xb66660,0,0,.056,.036,.037,.146)
+ legs.push({s,foot,thigh,shank,joint})
+ }
+ let cycle=0,weight=0,reach=0
+ const axis=new T.Vector3(0,1,0),delta=new T.Vector3(),hip=new T.Vector3()
+ function bone(m,a,b){
+  delta.subVectors(b,a)
+  m.position.lerpVectors(a,b,.5)
+  m.scale.y=delta.length()+.04
+  m.quaternion.setFromUnitVectors(axis,delta.normalize())
+ }
+ function pose(phase,land,glide,turn,distance=0,dt=0){
+  // One phase per full stride. The weight-bearing foot moves back as the body advances.
+  const pace=dt>0?Math.abs(distance)/dt:0
+  const stride=.79+Math.min(.51,pace*.14)
+  if(!land||!dt){cycle=weight=reach=0}
+  else{
+   cycle=(cycle+distance/stride+1)%1
+   const ease=1-Math.exp(-dt*19)
+   weight+=(Math.min(1,pace*3)-weight)*ease
+   reach+=(stride*.25-reach)*ease
+  }
+  const a=cycle*2*pi,step=(cycle*2)%1
+  const sway=sin(a)*weight,bounce=sin(step*pi)**2*weight
+  const thrust=(step-Math.min(1,Math.max(0,(step-.62)/.33))+.15)*weight
+  body.position.set(-.047*sway,land?.038*bounce+.006*sin(t*3.7):0,0)
+  body.rotation.set(land?.175-.035*bounce:0,.049*sway,.058*sway)
+  for(const {s,foot,thigh,shank,joint} of legs){
+   const f=(cycle+(s>0?.5:0))%1,u=Math.max(0,2*f-1)
+   const lift=weight*sin(pi*u)**2
+   const swing=f<.5?4*f-1:1-2*u*u*(3-2*u)
+   foot.position.set(s*(.144+.023*lift),land?-.561+.146*lift:-.274,land?.055+weight*reach*swing:.51)
+   foot.rotation.x=land?-.35*lift*cos(pi*u):.18
+   hip.set(s*.133,-.218,.014).applyEuler(body.rotation).add(body.position)
+   const end=foot.position,knee=joint.position
+   knee.lerpVectors(hip,end,.51)
+   if(land){
+    const bend=Math.sqrt(Math.max(.001,.263**2-hip.distanceToSquared(end)*.25))
+    delta.subVectors(end,hip).normalize()
+    knee.y+=delta.z*bend;knee.z-=delta.y*bend
+   }
+   bone(thigh,hip,knee);bone(shank,knee,end)
+  }
+  bird.userData.stride=land?(weight>.03?Math.floor(cycle*20):20):-1
+  folded.visible=land
+  for(const wing of wings)wing.visible=!land
+  let lift=land?-.98:glide?.14+.068*sin(phase):.18+.59*sin(phase)
+  wings.forEach((arm,i)=>{let s=i?1:-1;arm.rotation.order='YXZ';arm.rotation.z=s*lift;arm.rotation.y=-s*(land?1.2:.04);wrists[i].rotation.z=s*(land?.48:glide?-.15:-.28*cos(phase));wrists[i].rotation.y=-s*(land?1.65:glide?.04:.14+.1*sin(phase))})
+  head.position.set(.026*sway,.29+.03*bounce,-.88+.235*thrust)
+  head.rotation.y=-turn*.46+.11*sin(t*1.85);head.rotation.x=land?-.05+.075*bounce:.09
+  tail.rotation.x=land?-.395+.055*bounce:-.07+.06*sin(phase)
+  tail.rotation.y=-.084*sway;tail.scale.x=1+Math.abs(turn)*.48
  }
  return {bird,pose}
 }

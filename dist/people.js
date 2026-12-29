@@ -182,7 +182,7 @@ function pedestrians(){
   if(walking){aim=false;until=0;button.setAttribute('aria-pressed','false')}
   if(t>=until||walking||Math.abs(speed)>4||keys.arrowup||keys.arrowdown||jx||jy||keys.a||keys.d)focus=null
   cut=!!focus
-  bird.visible=!walking&&!aim&&!cut
+  bird.visible=!(walking&&firstPerson)&&!aim&&!cut
   reticle.hidden=!aim||cut; bubble.hidden=!voices.update()
   if(cut){
    let a=focus,angle=a.turn

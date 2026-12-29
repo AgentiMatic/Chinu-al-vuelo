@@ -2,9 +2,9 @@ const fs=require('fs'),T=require('three'),assert=require('node:assert')
 global.DOMMatrix=class{scale(){return this}}
 global.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}}
 const ui=new Proxy({getContext:()=>new Proxy({canvas:{width:512},createPattern:()=>({setTransform(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})}),style:{},classList:{toggle(){},add(){},remove(){}}},{get:(obj,k)=>obj[k]||(()=>{})})
-const lobby={}
+const lobby={},dropButton={dataset:{k:'drop'},setPointerCapture(){},blur(){}}
 global.THREE=T;global.window=global;global.location={href:'https://localhost/'}
-global.document={addEventListener(){},location,body:ui,getElementById:id=>id==='lobby'?lobby:ui,createElement:()=>ui,querySelectorAll:()=>[]}
+global.document={addEventListener(){},location,body:ui,getElementById:id=>id==='lobby'?lobby:ui,createElement:()=>ui,querySelectorAll:()=>[dropButton]}
 global.Image=class{};global.Worker=class{postMessage(){}}
 global.matchMedia=()=>({matches:false})
 global.fetch=async()=>({json:()=>JSON.parse(fs.readFileSync('dist/tiles/tileset.json'))})
@@ -14,7 +14,7 @@ require(process.cwd()+'/dist/kit.js')
 for(let N of ['RGBELoader','KTX2Loader','GLTFLoader'])GeoKit[N].prototype.load=()=>{}
 let code=fs.readFileSync('dist/index.html','utf8').split('<script src="').slice(1).map(q=>q.split('"')[0]).filter(f=>!['kit.js','three.js'].includes(f)).map(n=>fs.readFileSync('dist/'+n,'utf8')).join('\n')
 const R={isWebGLRenderer:true,extensions:{has:()=>true},capabilities:{isWebGL2:true},shadowMap:{},domElement:{},getDrawingBufferSize:v=>v.set(800,450),setRenderTarget(){},render(s,c){s.updateMatrixWorld()}}
-const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {layers,riseAt,shops,world,motos,voices,health,solid,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
+const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {bird,pose,shots:()=>({drops,spots,count}),layers,riseAt,shops,world,motos,voices,health,solid,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
 setImmediate(()=>{
  console.log(test.city.traffic.length,test.S.children.length,test.crowd.all.length)
  assert.equal(test.city.traffic.length,1609)
@@ -55,7 +55,24 @@ setImmediate(()=>{
  for(let i=0;i<60;i++)test.frame(start+33*i)
  console.log('hits',test.crowd.hits)
  assert.equal(test.crowd.hits,1)
- test.streetMode();test.frame(start+2200);test.streetMode();test.frame(start+2300)
+ test.streetMode();test.frame(start+2200)
+ assert(test.bird.visible)
+ const feet=test.bird.children.filter(m=>m.isGroup).slice(1)
+ assert.equal(feet.length,2)
+ const raised=new Set()
+ for(let i=0;i<90;i++){
+  test.pose(0,true,false,0,1.85/60,1/60)
+  const heights=feet.map(f=>f.position.y)
+  assert(Math.abs(Math.min(...heights)+.561)<1e-5)
+  heights.forEach((y,j)=>{if(y>-.48)raised.add(j)})
+ }
+ assert.equal(raised.size,2)
+ for(let i=0;i<30;i++)test.pose(0,true,false,0,0,1/60)
+ assert(feet.every(f=>Math.abs(f.position.y+.561)<.001))
+ test.streetMode();test.frame(start+2300)
+ assert.equal(test.bird.userData.stride,-1)
+ assert(feet.every(f=>f.position.y>-.3))
+ console.log('Walking, stance and takeoff OK')
  for(let obj of test.S.children)if(obj.geometry)assert(obj.geometry.attributes.position.array.every(Number.isFinite))
  // A thin obstacle must be detected even on the longest frame.
  test.solid(0,21.9,4,.44,15)
@@ -127,6 +144,24 @@ setImmediate(()=>{
  assert(w.replay)
  for(let i=1;i<=105;i++)test.frame(start+10200+80*i)
  assert.equal(w.replay,0)
+ test.play.escape();click('home');click('free')
+ const tap={pointerId:42,detail:1}
+ dropButton.onpointerdown(tap);dropButton.onpointerup(tap);dropButton.onclick(tap)
+ assert.equal(test.shots().count,1)
+ const ms=start+20000
+ test.frame(ms)
+ assert.equal(test.shots().drops.length,1)
+ assert(test.shots().drops[0].position.z>6)
+ for(let i=1;i<12;i++)test.frame(ms+i*70)
+ assert.equal(test.shots().spots.length,1)
+ assert.equal(test.shots().count,1)
+ test.p.set(0,10,24)
+ const space={key:' ',preventDefault(){}}
+ global.onkeydown(space);global.onkeyup(space)
+ assert.equal(test.shots().count,2)
+ for(let i=12;i<27;i++)test.frame(ms+i*70)
+ assert.equal(test.crowd.hits,1)
+ console.log('Tap on C and space in flight OK')
  console.log('Pickup, five stars, slipper, fall and replay OK')
  console.log('Scene, crash recovery and moving taxi impact OK')
 })

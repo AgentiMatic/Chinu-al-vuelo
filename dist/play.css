@@ -114,3 +114,16 @@ body.inMenu #bruise{display:none}
 @media(max-width:990px),(pointer:coarse){#stats{font-size:10px;min-width:105px}}
 @media(min-width:511px) and (max-width:990px){#pause{right:170px}}
 @media(max-width:390px){header strong{font-size:14px}#stats{font-size:9px}#zone{max-width:115px}}
+#hawkArc,#hawkLabel{position:fixed;left:50%;pointer-events:none;z-index:6}
+#hawkArc{top:50%;width:clamp(150px,42vmin,320px);aspect-ratio:1;transform-origin:center}
+#hawkArc i{display:block;position:absolute;inset:0;animation:hawkBeat var(--beat,.86s) ease-in-out infinite alternate;filter:drop-shadow(0 1px 3px #660400)}
+#hawkArc i:before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -38deg,transparent,#fa3724 20deg,#fff0b0 38deg,#fa3724 56deg,transparent 76deg);mask:radial-gradient(closest-side,transparent 75%,#000 95%)}
+#hawkArc i:after{content:'';position:absolute;left:50%;top:-9px;transform:translateX(-50%);border:9px solid transparent;border-top:0;border-bottom:12px solid #ff3526}
+#hawkLabel{top:29%;transform:translateX(-50%);padding:5px 11px;border-radius:20px;background:#651605e6;color:white;font:bold 13px system-ui;white-space:nowrap}
+.inMenu #hawkArc,.inMenu #hawkLabel{display:none}
+@keyframes hawkBeat{from{opacity:.67}to{opacity:1;transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){#hawkArc i{animation:none}}
+
+#touch button,#touch #pad{z-index:4;touch-action:none}
+#touch #dropButton{background:#ffda52!important;color:#182932!important}
+.walking #dropButton{visibility:hidden}

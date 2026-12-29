@@ -5,18 +5,20 @@ document.body.append(back)
 let cache=new Map(),patterns=new Map()
 function pigeon(){
  let k=(Math.round(t*(keys.arrowup?17:11)*16/2/Math.PI)%16)+(speed>12?20:0)+(p.y-ground(p.x,p.z)<.62?40:0)
+ if(bird.userData.stride>=0)k=40+bird.userData.stride+(walking?22:0)
  k+=100*(bird.userData.variant||0)
  if(cache.has(k))return cache.get(k)
  let pic=document.createElement('canvas'),w=510,h=270;pic.width=w;pic.height=h
  let ctx=pic.getContext('2d'),im=ctx.createImageData(w,h),arr=im.data,depth=new Float32Array(w*h).fill(-999)
  bird.updateMatrixWorld(true)
  let inv=bird.matrixWorld.clone().invert()
- bird.traverse(m=>{
+ bird.traverseVisible(m=>{
  if(!m.isMesh)return
  let mat=inv.clone().multiply(m.matrixWorld),a=m.geometry.attributes,color=a.color,index=m.geometry.index.array,V=[],v=new T.Vector3()
  for(let j=0;j<a.position.count;j++){
  v.fromBufferAttribute(a.position,j).applyMatrix4(mat)
- V.push([255+v.x*84,135+(.56*v.z-.83*v.y)*84,v.z*.83+v.y*.56])
+ const sn=walking?.125:.56,cs=walking?.992:.83
+ V.push([255+v.x*84,135+(sn*v.z-cs*v.y)*84,v.z*cs+v.y*sn])
  }
  for(let j=0;j<index.length;j+=3){
  let i=index[j],[x,y,z]=V[i],[X,Y,Z]=V[index[j+1]],[u,v,q]=V[index[j+2]],A=X-x,B=Y-y,D=u-x,E=v-y,det=A*E-B*D
@@ -185,7 +187,7 @@ continue}
   g.globalAlpha=world.night;g.fillStyle=light;g.fillRect(x-140,y-140,280,280);g.globalAlpha=1
  }
  if(!bird.visible&&!walking)return
- if(walking){
+ if(walking&&firstPerson){
  let y=h*(.5+Math.tan(pitch)*.94)
  let mist=g.createLinearGradient(0,y-h*.08,0,y+h*.08)
  mist.addColorStop(0,'#ebf1fa00');mist.addColorStop(.5,'#ebf1fa30');mist.addColorStop(1,'#ebf1fa00')
@@ -193,6 +195,12 @@ continue}
  return
  }
  let [x,y]=project(p.x,p.z,p.y),size=Math.min(w*.49,h*.42)*(world.fall?1.2:1)
+ if(walking){
+  const [u,v,d]=project(p.x,p.z,p.y-.59)
+  size=Math.min(h*4.25/Math.max(3.6,d),w*2.1)
+  y=v-size*.097
+  g.fillStyle='#1a1a2455';g.beginPath();g.ellipse(u,v,size*.087,size*.024,0,0,2*pi);g.fill()
+ }
  if(launchView){
   const [u,v,d]=project(home.x-.12,home.z+.45,home.y-.59)
   size+=(h*3.34/d-size)*launchView
