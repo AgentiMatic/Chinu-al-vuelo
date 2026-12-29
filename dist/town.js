@@ -2,19 +2,28 @@ function town(){
 const layers=[],blocks=[],grid=new Map(),loader=new T.TextureLoader()
 const geo=localGeo
 function photo(n,file){
- const m=loader.load(file,()=>{$('loading').hidden=true;mesh.visible=true})
+ const m=reliableTexture(loader,file,()=>{$('loading').hidden=true;mesh.visible=true})
  m.colorSpace=T.SRGBColorSpace;m.anisotropy=4
  let res=R.isWebGLRenderer?Math.ceil(n/6):1,G=new T.PlaneGeometry(n,n,res,res),P=G.attributes.position
- for(let i=0;i<P.count;i++){
-  let u=P.getX(i),v=P.getY(i)
-  P.setZ(i,riseAt(-.412*u+.9112*v,-.9112*u-.412*v-35))
- }
- G.computeVertexNormals()
  let mesh=new T.Mesh(G,new T.MeshLambertMaterial({map:m,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:n===750?2:6}))
  mesh.receiveShadow=true
- mesh.rotation.order='YXZ';mesh.rotation.x=-pi/2;mesh.rotation.y=Math.atan2(.9112,-.412);mesh.position.set(0,n===750?.03:0,-35);mesh.visible=false;S.add(mesh);layers.push({m,n})
+ mesh.rotation.order='YXZ';mesh.rotation.x=-pi/2;mesh.rotation.y=Math.atan2(.9112,-.412);mesh.position.set(0,n===750?.03:0,-35);mesh.visible=false
+ // Plane Y points north, while the raster rows run south. Sample the
+ // actual transformed vertex so all terrain layers share the town's DEM.
+ mesh.updateMatrix()
+ const point=new T.Vector3()
+ for(let i=0;i<P.count;i++){
+  point.fromBufferAttribute(P,i).applyMatrix4(mesh.matrix)
+  P.setZ(i,riseAt(point.x,point.z))
+ }
+ G.computeVertexNormals()
+ S.add(mesh);layers.push({m,n,mesh})
 }
 photo(750,'centro.webp');photo(2800,'zona.webp')
+if(R.isWebGLRenderer){
+ const fallback=new T.Mesh(new T.PlaneGeometry(2900,2900),new T.MeshLambertMaterial({color:0xa49b7d}))
+ fallback.rotation.x=-pi/2;fallback.position.y=-28;S.add(fallback)
+}
 function contains(points,x,z){
  let inside=false
  for(let i=0,j=points.length-1;i<points.length;j=i++){
@@ -24,19 +33,23 @@ function cell(x,z){return Math.floor(x/32)*10000+Math.floor(z/32)}
 function terrain(x,z){let top=.09;for(let b of grid.get(cell(x,z))||[])if(contains(b.pts,x,z))top=Math.max(top,b.height([x,z]));return top}
 const walls=[],uv=[],shade=[],tops=[[],[]],tex=[[],[]]
 
-let el=document.createElement('canvas');el.width=1254;el.height=2508;let g=el.getContext('2d')
+let el=document.createElement('canvas');el.width=1254;el.height=3148;let g=el.getContext('2d')
 g.fillStyle='#c6b39d';g.fillRect(0,0,1254,2508)
+fronts(g)
 let facade=new T.CanvasTexture(el);facade.colorSpace=T.SRGBColorSpace;facade.anisotropy=8
+const stores=new Image();stores.onerror=()=>setTimeout(()=>stores.src='comercios.png',8000);stores.onload=()=>{el.getContext('2d').drawImage(stores,0,2508,1254,640);facade.needsUpdate=true};stores.src="comercios.png"
 for(let j=0;j<2;j++){
  let img=new Image;img.onload=()=>{el.getContext('2d').drawImage(img,0,j*1254,1254,1254);facade.needsUpdate=true}
+ img.onerror=()=>setTimeout(()=>{img.src=j?'frentes2.webp':'frentes.webp'},6000)
  img.src=j?'frentes2.webp':'frentes.webp'
 }
 let edge=[],roofUV=[[],[]],roofType=[[],[]]
-let roofs=['corrugated_iron_02','clay_roof_tiles_02'].map(n=>{let m=loader.load(n+'.webp');m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;m.wrapS=m.wrapT=T.RepeatWrapping;return m})
+let roofs=['corrugated_iron_02','clay_roof_tiles_02'].map(n=>{let m=reliableTexture(loader,n+'.webp');m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;m.wrapS=m.wrapT=T.RepeatWrapping;return m})
 for(let pts of homes){
  let X=pts.map(q=>q[0]),Z=pts.map(q=>q[1]),x=(Math.min(...X)+Math.max(...X))/2,z=(Math.min(...Z)+Math.max(...Z))/2
  let church=Math.abs(x)<9&&Math.abs(z+63)<10
  let h=church?10:3+rand()*1.4+(rand()<.15?3:0),b={x,z,h,pts,parish:church}
+ if(shops.some(s=>s.building===blocks.length))b.h=h=5.15
  b.tile=church?1:+(rand()<.32);b.wall=[];blocks.push(b)
  let angle=0,longest=0
  for(let j=0;j<pts.length;j++){let [a,c]=pts[j],[d,e]=pts[(j+1)%pts.length],len=Math.hypot(a-d,c-e);if(len>longest){angle=Math.atan2(e-c,d-a);longest=len}}
@@ -56,14 +69,22 @@ for(let pts of homes){
  let [a,c]=pts[i],[d,e]=pts[(i+1)%pts.length],w=Math.max(1,Math.round(Math.hypot(a-d,c-e)/10)),f=h>5?2:1
 
  let len=Math.hypot(a-d,c-e),n=Math.max(1,Math.round(len/7)),rows=Math.max(1,Math.round(h/3.6)),panels=[]
+ const store=shopFor(a,c,d,e);if(store>=0){rows=1;n=1;shops[store].matched=true}
  b.wall.push(panels)
  for(let j=0;j<n;j++)for(let level=0;level<rows;level++){
  let id=level?pick([0,1,3,4,8,10,11,13,14]):Math.floor(rand()*16)
  if(church)continue
+ // Avoid identical neighbouring fronts while keeping street-level proportions.
+ if(j>0&&panels.length&&level===0){
+  const prev=panels[panels.length-rows]
+  if(prev&&Math.floor(prev[6]*2)+Math.floor(prev[7]*3148/313.5)*2===id)id=(id+5)%16
+ }
  let u=(id%2)*.5+.009,v=Math.floor(id/2)*.125+.0034
  let l=j/n,r=(j+1)/n,lo=level*h/rows,hi=(level+1)*h/rows
  let A=a+(d-a)*l,B=c+(e-c)*l,D=a+(d-a)*r,E=c+(e-c)*r
  let du=.482*Math.min(1,len/n/5),dv=.1182
+ v*=2508/3148;dv*=2508/3148
+ if(store>=0){u=.001;v=(2510+320*store)/3148;du=.998;dv=316/3148}
  panels.push([A,B,D,E,lo,hi,u,v,du,dv])
  walls.push(A,lo,B,D,lo,E,A,hi,B,A,hi,B,D,lo,E,D,hi,E)
  uv.push(u,1-v-dv,u+du,1-v-dv,u,1-v,u,1-v,u+du,1-v-dv,u+du,1-v)
@@ -95,11 +116,11 @@ let crowns=[]
 for(let [x,z] of grove){
  if(Math.hypot(x,z)>370&&rand()>.24||terrain(x,z)>1)continue
  let h=5+rand()*5,sz=4+rand()*3
- crowns.push([x,z,h,sz])
+ if(Math.hypot(x,z)>9)crowns.push([x,z,h,sz])
 }
 for(let x of [-32,-18,-7,9,22,30])crowns.push([x,32.6,7+rand()*2.7,5+rand()*1.5])
 for(let z of [24,12,0,-14,-26,-54,-72])crowns.push([28,z,7+rand()*2.8,5+rand()*1.5])
-const mango=loader.load('mango.webp');mango.colorSpace=T.SRGBColorSpace
+const mango=reliableTexture(loader,'mango.webp');mango.colorSpace=T.SRGBColorSpace
 const sprite=document.createElement('canvas');sprite.width=sprite.height=256;g=sprite.getContext('2d')
 for(let j=0;j<310;j++){
  let a=rand()*pi*2,r=rand()**.52,X=128+cos(a)*102*r,Y=124+sin(a)*91*r

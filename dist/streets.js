@@ -1,7 +1,7 @@
 function streets(){
  const loader=new T.TextureLoader()
  let changed=true
- function asset(name){let m=loader.load(name+'.webp',()=>changed=true);m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;return m}
+ function asset(name){let m=reliableTexture(loader,name+'.webp',()=>changed=true);m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;return m}
  const asphalt=asset('asphalt_02'),concrete=asset('concrete_pavement'),sky=asset('kloofendal_48d_partly_cloudy_puresky')
  const gravel=asset('grass_path_2'),grass=asset('aerial_grass_rock'),brick=asset('red_brick_pavers')
  for(let m of [grass,brick,gravel,asphalt,concrete])m.wrapS=m.wrapT=T.RepeatWrapping
@@ -20,7 +20,14 @@ function streets(){
  plane.rotation.x=-pi/2;plane.position.y=.067;S.add(plane)
  let cx=0,cz=0,radius=60,ready=false
  function paint(extent){
-  if(!asphalt.image||!concrete.image)return
+  if(!asphalt.image||!concrete.image){
+   if(!ready&&t<4)return
+   for(let [tex,c] of [[asphalt,'#726f69'],[concrete,'#c7bda9']])if(!tex.image){
+    const img=document.createElement('canvas');img.width=img.height=64
+    const context=img.getContext('2d');context.fillStyle=c;context.fillRect(0,0,64,64)
+    tex.image=img;tex.needsUpdate=true
+   }
+  }
   ready=true;radius=extent
   if(R.isWebGLRenderer)plane.scale.set(radius/60,radius/60,1)
   cx=Math.round(p.x/18)*18;cz=Math.round(p.z/18)*18
@@ -41,7 +48,7 @@ function streets(){
   ctx.resetTransform();ctx.clearRect(0,0,size,size)
   ctx.scale(size/(2*radius),size/(2*radius));ctx.translate(radius-cx,radius-cz)
   function pattern(img,size){
-   let m=ctx.createPattern(img,'repeat');m.setTransform(new DOMMatrix().scale(size/img.width));return m
+   let m=ctx.createPattern(img,'repeat');if(!m)return '#9a938a';m.setTransform(new DOMMatrix().scale(size/img.width));return m
   }
   let stone=pattern(concrete.image,4.7),road=pattern(asphalt.image,15)
   let scale=maskCtx.canvas.width/(2*radius)

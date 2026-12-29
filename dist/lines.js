@@ -66,7 +66,15 @@ const voiceLines=[
  "¡Eso es plata! ¡Pide un deseo!",
  "¡Mira, te llovió plata!",
  "¡Ay, sí, tremenda millonada!",
- "¡Ajá, dame un billete y te doy el vuelto!"
+ "¡Ajá, dame un billete y te doy el vuelto!",
+ "¡Ahí viene otra vez esa paloma!",
+ "¡Guarden la ropa que volvió la bandida!",
+ "¡Ya te conozco, busca oficio!",
+ "¡Ahora sí te va a caer la chancleta!",
+ "¡Nojoda, hasta la Policía te anda buscando!",
+ "¡Agáchate, que viene el gavilán!",
+ "¡Eche, respeta la moto, vale!",
+ "¡Te tengo pillada, plumífera!"
 ]
 const voiceClips=[
  [0, 0.18, 2.2],
@@ -136,5 +144,13 @@ const voiceClips=[
  [7, 6.67, 2.63],
  [7, 9.77, 2.23],
  [7, 12.57, 2.53],
- [7, 15.67, 3.23]
+ [7, 15.67, 3.23],
+ [8, 0.04, 3.36],
+ [8, 3.64, 3.36],
+ [8, 7.24, 3.36],
+ [8, 10.84, 3.36],
+ [8, 14.44, 3.36],
+ [8, 18.04, 3.36],
+ [8, 21.64, 3.36],
+ [8, 25.24, 3.36]
 ]

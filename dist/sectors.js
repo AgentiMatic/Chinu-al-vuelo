@@ -32,7 +32,7 @@ function district(){
  let queued=0,records=[],traffic=[],tick=-1,failed=0
  if(R.isWebGLRenderer)loader.setDRACOLoader(new DRACOLoader().setDecoderPath('codecs/').setWorkerLimit(2))
  const steel=new T.MeshStandardMaterial({roughness:.61,metalness:.18,flatShading:true,vertexColors:true,side:T.DoubleSide})
- fetch('tiles/tileset.json').then(r=>r.json()).then(({root})=>{
+ function indexTiles(){fetch('tiles/tileset.json').then(r=>{if(r.ok===false)throw Error();return r.json()}).then(({root})=>{
   const local=Matrix4.multiply(inv,Matrix4.fromArray(root.transform),new Matrix4())
   const map=new T.Matrix4().set(-.412,-.9112,0,0,0,0,1,0,-.9112,.412,0,-35,0,0,0,1)
   const matrix=map.multiply(new T.Matrix4().fromArray(local)).multiply(new T.Matrix4().makeRotationX(Math.PI/2))
@@ -52,7 +52,8 @@ function district(){
    }
   }
   motos.validate()
- }).catch(()=>failed++)
+ }).catch(()=>{if(!records.length)setTimeout(indexTiles,3500)})}
+ indexTiles()
  const frustum=new T.Frustum(),vp=new T.Matrix4()
  function update(){
   if(!R.isWebGLRenderer||tick>t)return
@@ -68,16 +69,18 @@ function district(){
   }
   for(let v of records.sort((a,b)=>a.cost-b.cost)){
    if(queued>=3)break
-   if(v.cost>140||v.obj||v.loading||v.failed)continue
+   if(v.cost>140||v.obj||v.loading||v.retryAt>t)continue
    v.loading=true;queued++
    loader.load(v.url,g=>{
+    if(v.failed){failed--;v.failed=false}
     v.obj=g.scene;v.obj.applyMatrix4(v.matrix)
     v.obj.traverse(m=>{if(m.isMesh){m.material.dispose();m.material=steel;m.castShadow=m.receiveShadow=true}})
     S.add(v.obj);v.loading=false;queued--
-   },undefined,()=>{queued--;v.failed=true;failed++})
+   },undefined,()=>{queued--;if(!v.failed)failed++;v.failed=true;v.retryAt=t+Math.min(30,2**(v.attempts=(v.attempts||0)+1))})
   }
  }
  function info(){
+  $('destinations').hidden=!!play.level
   let [lon,lat]=coords(p.x,p.z)
   $('where').textContent=lat.toFixed(6)+'° N · '+(-lon).toFixed(6)+'° O'
   $('level').textContent=Math.round(altitude(p.x,p.z))+' m s. n. m. aprox. · '+Math.floor(p.y)+' m sobre el terreno'

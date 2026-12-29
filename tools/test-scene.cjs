@@ -1,5 +1,7 @@
 const fs=require('fs'),T=require('three'),assert=require('node:assert')
-const ui=new Proxy({getContext:()=>new Proxy({},{get:()=>()=>{}}),style:{},classList:{toggle(){},add(){},remove(){}}},{get:(obj,k)=>obj[k]||(()=>{})})
+global.DOMMatrix=class{scale(){return this}}
+global.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}}
+const ui=new Proxy({getContext:()=>new Proxy({canvas:{width:512},createPattern:()=>({setTransform(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})}),style:{},classList:{toggle(){},add(){},remove(){}}},{get:(obj,k)=>obj[k]||(()=>{})})
 const lobby={}
 global.THREE=T;global.window=global;global.location={href:'https://localhost/'}
 global.document={addEventListener(){},location,body:ui,getElementById:id=>id==='lobby'?lobby:ui,createElement:()=>ui,querySelectorAll:()=>[]}
@@ -12,11 +14,42 @@ require(process.cwd()+'/dist/kit.js')
 for(let N of ['RGBELoader','KTX2Loader','GLTFLoader'])GeoKit[N].prototype.load=()=>{}
 let code=fs.readFileSync('dist/index.html','utf8').split('<script src="').slice(1).map(q=>q.split('"')[0]).filter(f=>!['kit.js','three.js'].includes(f)).map(n=>fs.readFileSync('dist/'+n,'utf8')).join('\n')
 const R={isWebGLRenderer:true,extensions:{has:()=>true},capabilities:{isWebGL2:true},shadowMap:{},domElement:{},getDrawingBufferSize:v=>v.set(800,450),setRenderTarget(){},render(s,c){s.updateMatrixWorld()}}
-const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {motos,voices,health,solid,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
+const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {layers,riseAt,shops,world,motos,voices,health,solid,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
 setImmediate(()=>{
  console.log(test.city.traffic.length,test.S.children.length,test.crowd.all.length)
  assert.equal(test.city.traffic.length,1609)
+ // Check the rendered elevations, including the inner and outer ortho layers.
+ const point=new T.Vector3()
+ for(const {mesh,n} of test.layers){
+  mesh.updateMatrixWorld(true)
+  const pos=mesh.geometry.attributes.position
+  let maxError=0
+  for(let i=0;i<pos.count;i++){
+   point.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld)
+   const expected=test.riseAt(point.x,point.z)+(n===750?.03:0)
+   maxError=Math.max(maxError,Math.abs(point.y-expected))
+  }
+  console.log(n,pos.count,maxError)
+  assert(maxError<.001)
+ }
+ assert(test.shops.every(q=>q.matched))
  lobby.onclick({target:{closest:()=>({dataset:{act:'free'}})}})
+ function checkHome(){
+  assert.equal(test.p.x,-3.7);assert.equal(test.p.z,5.28)
+  assert(Math.abs(test.p.y-test.ground(test.p.x,test.p.z)-.59)<1e-6)
+  assert(!test.crowd.aim)
+ }
+ checkHome()
+ for(const aspect of [390/844,16/9]){
+  test.C.aspect=aspect;test.C.updateProjectionMatrix()
+  test.frame(performance.now());test.C.updateMatrixWorld()
+  checkHome()
+  for(const point of [test.p.clone(),new T.Vector3(-.94,5.36,-.78),new T.Vector3(.94,5.88,-.78),new T.Vector3(5.55,.44,5.5),new T.Vector3(-4.5,.44,5.5)]){
+   point.project(test.C)
+   assert(Math.abs(point.x)<1 && Math.abs(point.y)<1 && point.z<1)
+  }
+ }
+ test.p.set(0,10,24)
  test.fire()
  let start=performance.now()
  for(let i=0;i<60;i++)test.frame(start+33*i)
@@ -33,6 +66,9 @@ setImmediate(()=>{
  assert.equal(test.health.hits,1)
  test.launch();test.frame(start+4700)
  assert.equal(test.health.hp,0)
+ assert(test.world.fall && !test.play.frozen)
+ for(let i=1;i<=26;i++)test.frame(start+4700+80*i)
+ start+=2080
  assert(test.play.frozen && lobby.innerHTML.includes('Volver a volar'))
  lobby.onclick({target:{closest:()=>({dataset:{act:'again'}})}})
  assert.equal(test.health.hp,100)
@@ -40,18 +76,26 @@ setImmediate(()=>{
  const click=act=>lobby.onclick({target:{closest:()=>({dataset:{act}})}})
  test.play.escape();click('home');click('levels');click('pick1');click('start')
  assert.equal(test.play.level,1)
- test.crowd.toggle()
+ checkHome()
  test.launch();test.frame(start+4780)
  assert.equal(test.health.hp,50)
  for(let i=1;i<=22;i++)test.frame(start+4780+80*i)
  test.launch();test.frame(start+6620)
+ for(let i=1;i<=26;i++)test.frame(start+6620+80*i)
+ start+=2080
  assert(test.play.frozen && lobby.innerHTML.includes('Reintentar nivel'))
  click('again')
  assert.equal(test.health.hp,100)
  assert.equal(test.play.level,1)
- assert(test.crowd.aim)
+ checkHome()
+ for(let n of [2,3,4,6,7,8,9,10]){
+  test.play.escape();click('home');click('levels');click('pick'+n);click('start')
+  assert.equal(test.play.level,n);checkHome()
+ }
  test.play.escape();click('home');click('levels');click('pick5');click('start')
+ checkHome()
  const m=test.motos.fleet.reduce((a,b)=>Math.hypot(a.x,a.z-39)<Math.hypot(b.x,b.z-39)?a:b)
+ test.p.y=9
  const lead=test.motos.lead(m)
  test.p.set(lead.x,9,lead.z)
  test.fire()
@@ -63,5 +107,26 @@ setImmediate(()=>{
  assert.equal(m.x,x);assert.equal(m.z,z)
  test.motos.update(3.2)
  assert(Math.hypot(m.x-x,m.z-z)>1)
+ test.play.escape();click('home');click('free')
+ const w=test.world
+ assert.equal(w.stars,0)
+ for(let i=0;i<15;i++)w.trouble()
+ assert.equal(w.stars,5)
+ w.strike('Chancletazo',18)
+ assert.equal(test.health.hp,80)
+ assert.equal(w.fall.kind,'Chancletazo')
+ w.strike('Chancletazo',18)
+ assert.equal(test.health.hp,80)
+ for(let i=1;i<32;i++)test.frame(start+7500+80*i)
+ assert(!w.fall && w.hasClip && test.p.y<10)
+ test.p.set(-14,10,-4)
+ test.frame(start+10200)
+ assert.equal(test.health.hp,100)
+ assert(w.items.find(a=>a.k===1).cool>0)
+ test.play.escape();click('replay')
+ assert(w.replay)
+ for(let i=1;i<=105;i++)test.frame(start+10200+80*i)
+ assert.equal(w.replay,0)
+ console.log('Pickup, five stars, slipper, fall and replay OK')
  console.log('Scene, crash recovery and moving taxi impact OK')
 })

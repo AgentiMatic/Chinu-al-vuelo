@@ -25,7 +25,7 @@ function campaign(){
   ['Reflejos costeños','Esquiva una chancleta',save.dodged>0],
   ['Leyenda de Chinú','Completa los diez niveles',save.stars.every(Boolean)]
  ]
- const hints=['Ya estás apuntando hacia abajo. Usa Espacio o Cagar cuando veas ¡Ahora! Cambia la vista con F o ◎.','Puedes acertar varias veces al mismo peatón. Apunta con F o ◎ para volar despacio.','Las marcas doradas indican a quién te falta acertarle.','Busca los sombreros de ala ancha con franjas oscuras.','Busca los chalecos amarillos o las motos estacionadas con techo. La flecha anticipa el movimiento. Dispara cuando veas ¡Ahora!','Sube con ↑. Cuenta la altura desde la que sueltas la carga.','Si fallas, la racha vuelve a cero. Prueba mantener pulsado Espacio o Cagar.','Apunta al monumento del centro del parque.','Cada impacto cuenta. Mantén pulsado Espacio o Cagar para lanzar varias veces.','Puedes completar los retos en cualquier orden. Para los cronometrados cuenta tu mejor intervalo de 60 o 120 segundos.']
+ const hints=['Despega con ↑. Apunta con F o ◎ y usa Espacio o Cagar cuando veas ¡Ahora!','Puedes acertar varias veces al mismo peatón. Apunta con F o ◎ para volar despacio.','Las marcas doradas indican a quién te falta acertarle.','Busca los sombreros de ala ancha con franjas oscuras.','Busca los chalecos amarillos o las motos estacionadas con techo. La flecha anticipa el movimiento. Dispara cuando veas ¡Ahora!','Sube con ↑. Cuenta la altura desde la que sueltas la carga.','Si fallas, la racha vuelve a cero. Prueba mantener pulsado Espacio o Cagar.','Apunta al monumento del centro del parque.','Cada impacto cuenta. Mantén pulsado Espacio o Cagar para lanzar varias veces.','Puedes completar los retos en cualquier orden. Para los cronometrados cuenta tu mejor intervalo de 60 o 120 segundos.']
  function stars(n){return '★'.repeat(n)+'☆'.repeat(3-n)}
  function nextLevel(){const n=save.stars.indexOf(0);return n<0?10:n+1}
  function btn(action,html,cl='',disabled=false){return '<button type="button" class="'+cl+'" data-act="'+action+'" '+(disabled?'disabled':'')+'>'+html+'</button>'}
@@ -42,7 +42,7 @@ function campaign(){
  function home(){
   paused=active=false;ending=false;finishAt=0;threat=null;stun=0;run=newRun(0);target=null
   reset();$('report').hidden=true;$('data').setAttribute('aria-expanded','false')
-  show('home','<div class="homebox"><div><div class="eyebrow">Córdoba · Colombia</div><h1>Chinú<span>al vuelo</span></h1></div><div class="actions">'+
+  show('home','<div class="homebox"><div><div class="eyebrow">Córdoba · Colombia · 2.0</div><h1>Chinú<span>al vuelo</span></h1></div><div class="actions">'+
    btn('levels',icon('flag')+'Campaña<span class="push">'+save.stars.filter(Boolean).length+' / 10</span>'+icon('arrow'),'gold')+
    btn('free',icon('wing')+'Vuelo libre<span class="push"></span>'+icon('arrow'))+
    '<div class="pair">'+btn('birds',icon('bird')+'Palomas')+btn('awards',icon('trophy')+'Logros')+'</div>'+voices.controls()+local()+'</div></div>')
@@ -85,19 +85,15 @@ function campaign(){
  function start(n){
   reset();equip();run=newRun(n);active=true;finishAt=0;ending=false;threat=null;stun=nextThrow=0;target=null
   alert.hidden=true;panel.hidden=guide.hidden=true;last=-1;ready=false;$('msg').hidden=true;next=0
-  if(n===6)p.y=32
-  if(n===5){p.set(-1.56,9,45.5);yaw=0}
-  if(n===8)p.set(0,10,8)
-  if(n)crowd.toggle()
   $('report').hidden=true;$('data').setAttribute('aria-expanded','false')
   $('reset').setAttribute('aria-label',n?'Reiniciar nivel':'Volver al parque')
   resume();display()
  }
  function pause(){
-  if(!active||ending)return
+  if(!active||ending||world.replay)return
   paused=true;voices.pause()
   let details=run.level===10?'<div class="cards">'+goals(run).slice(0,9).map((v,i)=>'<div class="award">'+challenges[i][0]+' · '+Math.min(i===6?run.best:v,challenges[i][2])+'/'+challenges[i][2]+'</div>').join('')+'</div>':''
-  show('pause','<div class="sheet '+(details?'':'intro')+'"><div class="eyebrow">En pausa</div><h2>'+(run.level?challenges[run.level-1][0]:'Vuelo libre')+'</h2>'+details+'<p>'+(run.level?hints[run.level-1]:'Explora el mapa sin límite de tiempo.')+'</p><p>Vida · '+health.hp+'/100 · '+health.hits+' golpes</p><p>Los choques te frenan y bloquean el disparo. Para curarte, descansa en tierra o en un techo.</p><br><div class="actions">'+voices.controls()+btn('resume','Continuar'+icon('arrow'),'gold')+btn('again',run.level?'Reiniciar nivel':'Volver al parque')+btn('home','Salir al menú')+'</div></div>')
+  show('pause','<div class="sheet '+(details?'':'intro')+'"><div class="eyebrow">En pausa</div><h2>'+(run.level?challenges[run.level-1][0]:'Vuelo libre')+'</h2>'+details+'<p>'+(run.level?hints[run.level-1]:'Explora el mapa sin límite de tiempo.')+'</p><p>Vida · '+health.hp+'/100 · '+health.hits+' golpes</p><p>Vuela a través del maíz para comer, del corazón para curarte y del rayo para recuperar energía. Descansa en un techo para bajar la búsqueda.</p><br><div class="actions">'+world.settings()+voices.controls()+(world.hasClip?btn('replay','↺ Ver repetición lenta'):'')+btn('resume','Continuar'+icon('arrow'),'gold')+btn('again',run.level?'Reiniciar nivel':'Volver al parque')+btn('home','Salir al menú')+'</div></div>')
  }
  function crash(){
   voices.stop();ending=true;finishAt=0;active=false;threat=null
@@ -115,6 +111,8 @@ function campaign(){
  }
  lobby.onclick=e=>{
   let a=e.target.closest('button')?.dataset.act;if(!a)return
+  if(a==='climate'||a==='quality'){if(a==='quality')world.detail();else world.change();pause();return}
+  if(a==='replay'){resume();world.startReplay();return}
   if(a.startsWith('pick'))brief(+a.slice(4))
   else if(/^bird\d$/.test(a)){
    let n=+a.slice(4)
@@ -141,7 +139,7 @@ function campaign(){
   if(person){
    save.hits++;save.streak=Math.max(save.streak,run.streak);save.height=Math.max(save.height,m.alt)
    if(person.woven)save.hats++
-   if(run.people%5===0&&!run.done&&run.elapsed>nextThrow&&m.alt<20&&!threat){
+   if(run.people%(world.stars>=2?3:5)===0&&!run.done&&run.elapsed>nextThrow&&m.alt<20&&!threat){
     threat={time:run.elapsed+2.8,x:m.position.x,z:m.position.z,y:m.alt,person}
     person.throwAt=t+1.7
     nextThrow=run.elapsed+6
@@ -152,7 +150,7 @@ function campaign(){
   if(shoe)save.shoe++
   const badge=achievements().find((a,i)=>a[2]&&!old[i])
   if(badge)note('★ '+badge[0])
-  if(person||taxi||shoe)write()
+  if(person||taxi||shoe){world.trouble();write()}
   if(run.done){ending=true;finishAt=t+(person?2.23:1.45);threat=null;alert.hidden=true;$('flip').hidden=true}
   display()
  }
@@ -191,22 +189,24 @@ function campaign(){
   if(guide.hidden)return
   target=seek(idx)
   if(!target){guide.textContent='Buscando objetivos…';return}
-  let dir=Math.atan2(target.x-p.x,p.z-target.z)-yaw
+  const aim=world.aim(idx===4?2.16:idx===7?4:1.82)
+  let dir=Math.atan2(target.x-aim.x,aim.z-target.z)-yaw
+  const range=Math.hypot(target.x-aim.x,target.z-aim.z)
   let hint=idx===5&&p.y<=30?'Sube a 31 m':idx===4?'Mototaxi':idx===7?'Abarca':idx===3?'Sombrero':'Peatón'
-  let actionable=idx===7?target.d<3.5:idx===4?(target.driver?motos.contains(target.driver,p.x-target.x,p.z-target.z):!!taxiAt(p)&&!run.taxis.has(taxiAt(p))):target.d<.64
+  let actionable=idx===7?range<3.5:idx===4?(target.driver?motos.contains(target.driver,aim.x-target.x,aim.z-target.z):!!taxiAt(aim)&&!run.taxis.has(taxiAt(aim))):range<.64
   ready=actionable&&p.y>2.2&&!(idx===5&&p.y<=30)
-  guide.innerHTML='<span style="transform:rotate('+dir+'rad)">↑</span>'+hint+' · '+(actionable&&p.y>2.2&&!(idx===5&&p.y<=30)?'¡Ahora!':target.d.toFixed(1)+' m')
+  guide.innerHTML='<span style="transform:rotate('+dir+'rad)">↑</span>'+hint+' · '+(actionable&&p.y>2.2&&!(idx===5&&p.y<=30)?'¡Ahora!':range.toFixed(1)+' m')
  }
  function tick(ms){
   if(page)return
-  if(ending){if(finishAt&&t>=finishAt&&(!voices.speaking||t>finishAt+9))result(true);return}
+  if(ending){if(!world.fall&&finishAt&&t>=finishAt&&(!voices.speaking||t>finishAt+9))result(true);return}
   run.elapsed+=Math.max(0,(ms-now)/1000);now=ms
-  if(expired(run)){result(false);return}
+  if(!world.fall&&expired(run)){result(false);return}
   if(threat){
    let left=threat.time-run.elapsed
    alert.hidden=false;alert.innerHTML='<i style="transform:rotate('+(left*410)+'deg)">🩴</i> ¡Muévete! · '+Math.max(0,left).toFixed(1)+' s'
    if(left<=0){
-    if(Math.hypot(p.x-threat.x,p.z-threat.z,p.y-threat.y)<2.5){stun=run.elapsed+1.4;note('¡Chancletazo! Recargando…')}
+    if(Math.hypot(p.x-threat.x,p.z-threat.z,p.y-threat.y)<2.5){world.strike('Chancletazo',18);stun=run.elapsed+1.4;note('¡Chancletazo! Recargando…')}
     else {save.dodged++;write();note('¡Esquivaste la chancleta!')}
     alert.hidden=true;threat=null
    }
@@ -231,5 +231,5 @@ function campaign(){
   g.beginPath();g.arc(target.x,target.z,7,0,2*pi);g.fillStyle='#ffce3c';g.fill();g.lineWidth=2;g.strokeStyle='#243039';g.stroke()
  }
  home()
- return {crash,get vulnerable(){return active&&!ending&&!page},escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
+ return {sync(ms){now=ms},crash,get vulnerable(){return active&&!ending&&!page},escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
 }

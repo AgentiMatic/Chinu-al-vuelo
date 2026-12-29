@@ -1,7 +1,7 @@
 function atmosphere(){
  const mobile=matchMedia('(pointer:coarse)').matches,width=mobile?1024:1536
  let dusk=false,current=-1,stamp=0,period=1.3,history=0,pending=false,deadline=0,submitted=0
- let worker=new Worker('atmosphere-worker.js')
+ let worker;try{worker=new Worker('atmosphere-worker.js')}catch{worker={postMessage(){}}}
  const frames=[0,1].map(()=>{
   let image=document.createElement('canvas');image.width=width;image.height=width/4
   let texture=new T.CanvasTexture(image);texture.colorSpace=T.SRGBColorSpace;texture.wrapS=T.RepeatWrapping
@@ -66,5 +66,5 @@ function atmosphere(){
   fog.addColorStop(0,dusk?'#f6baa100':'#d1e5f200');fog.addColorStop(1,dusk?'#f6baa1':'#d1e5f2')
   g.fillStyle=fog;g.fillRect(0,line-.082*h,w,.082*h+3);g.restore()
  }
- return {update,paint,get dusk(){return dusk}}
+ return {update,paint,shift(){dusk=!dusk;lighting()},get dusk(){return dusk}}
 }

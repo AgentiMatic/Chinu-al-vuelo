@@ -3,14 +3,14 @@ const voices=(()=>{
  let ctx,volume=.85,current=null
  const tracks=[],files=[]
  const fetchTrack=i=>fetch('voz'+i+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)
- if(window.AudioContext||window.webkitAudioContext)for(let i=0;i<8;i++)files[i]=fetchTrack(i)
+ if(window.AudioContext||window.webkitAudioContext)for(let i=0;i<9;i++)files[i]=fetchTrack(i)
  try{let saved=localStorage.getItem('chinu.voz');if(saved!==null&&+saved>=0&&+saved<=1)volume=+saved}catch{}
  function unlock(){
   try{
    if(!window.AudioContext&&!window.webkitAudioContext)return
    ctx??=new (window.AudioContext||window.webkitAudioContext)()
    ctx.resume().catch(()=>{})
-   for(let i=0;i<8;i++)if(!tracks[i]){
+   for(let i=0;i<9;i++)if(!tracks[i]){
     tracks[i]=(files[i]||fetchTrack(i)).then(b=>b||fetchTrack(i)).then(b=>ctx.decodeAudioData(b)).catch(()=>tracks[i]=null)
     files[i]=null
    }

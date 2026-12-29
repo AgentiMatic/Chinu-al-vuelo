@@ -22,5 +22,5 @@ function flightHealth(){
   healing=life>0&&life<100&&rest>=2
   if(healing)life=Math.min(100,life+dt*10)
  }
- return {reset,advance,impact,recover,get hp(){return Math.ceil(life)},get delay(){return delay},get hits(){return hits},get healing(){return healing}}
+ return {heal(n){if(life>0)life=Math.min(100,life+n)},reset,advance,impact,recover,get hp(){return Math.ceil(life)},get delay(){return delay},get hits(){return hits},get healing(){return healing}}
 }

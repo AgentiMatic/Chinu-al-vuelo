@@ -92,7 +92,8 @@ function cinema(){
  let last=new T.Matrix4(),frame=0,dim=new T.Vector2()
  const jitter=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]]
  return ()=>{
-  let moved=[bird,shadow,...drops,...spots]
+  let moved=[landmark.sign,landmark.plinth,bird,shadow,...drops,...spots]
+  const perchOffset=.27*launchView;bird.position.y-=perchOffset
   let groundY=riseAt(C.position.x,C.position.z)
   C.position.y+=groundY;C.updateMatrixWorld()
   for(let m of moved)m.position.y+=riseAt(m.position.x,m.position.z)
@@ -100,7 +101,7 @@ function cinema(){
   sun.target.position.set(Math.round(p.x),Math.round(riseAt(p.x,p.z)),Math.round(p.z))
   sun.position.set(sin(az)*Math.sqrt(1-h*h),h,-cos(az)*Math.sqrt(1-h*h)).multiplyScalar(138).add(sun.target.position)
   city.update();localScan.update()
-  if(!enabled)R.render(S,C)
+  if(!enabled||world.quality===0)R.render(S,C)
   else{
    R.getDrawingBufferSize(dim)
    if(rt.width!==dim.x||rt.height!==dim.y){
@@ -117,6 +118,7 @@ function cinema(){
    ;[prev,next]=[next,prev];frame++
    if(still)C.clearViewOffset()
   }
+  bird.position.y+=perchOffset
   for(let m of moved)m.position.y-=riseAt(m.position.x,m.position.z)
   C.position.y-=groundY
  }
