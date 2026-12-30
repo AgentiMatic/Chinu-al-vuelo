@@ -33,3 +33,56 @@ C.lookAt(10,0,0);f.warning();assert(Math.abs(direction())<.001)
 assert(!f.approach(40));assert(!f.approach(59.99));assert(f.approach(60));assert.notEqual(hawk.x,initial)
 f.reset();assert(arc.hidden&&label.hidden&&!f.approach(29.99))
 console.log('Walking, joints, camera-relative alert, 30/60 s and reset OK')
+const cat=animals[1]
+function launch(y){
+ f.reset()
+ p.set(0,y,0)
+ Object.assign(cat,{route:env.crowd.near[0],x:-2,z:0,angle:Math.PI/2})
+ f.patrol(cat,.02,0)
+}
+launch(2.51);assert(!cat.jump)
+for(const dodge of ['none','rise','turn']){
+ launch(2.5);assert(cat.jump)
+ if(dodge==='rise')p.y=2.51
+ if(dodge==='turn')p.z=3
+ let hits=0,peak=0
+ for(let i=1;i<=80;i++){
+  if(f.patrol(cat,.02,i*.02))hits++
+  peak=Math.max(peak,cat.y+.49)
+ }
+ assert(peak<=2.5&&peak>2.49)
+ assert.strictEqual(hits,dodge==='none'?1:0)
+ assert(!cat.jump&&cat.y===.13&&cat.ready>4)
+}
+launch(1.4);assert(cat.jump);f.reset();assert(!cat.jump)
+console.log('Cat leap, ceiling, cooldown, dodge and reset OK')
+async function audioTest(){
+ const played=[],stopped=[]
+ const link={connect(){},disconnect(){}}
+ const ctx={currentTime:1,state:'running',sampleRate:44100,
+  createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+  decodeAudioData:b=>b,createGain:()=>({...link,gain:{}}),
+  createStereoPanner:()=>({...link,pan:{}}),
+  createBufferSource:()=>({...link,start(){played.push(this.buffer)},stop(){stopped.push(this)}})}
+ const state={...env,voices:{context:ctx},fetch:async name=>({arrayBuffer:()=>fs.readFileSync('dist/'+name)})}
+ const audio=new Function(...Object.keys(state),fs.readFileSync('dist/fauna.js','utf8')+';return wildlife()')(...Object.values(state))
+ const pets=animals.map(({id,kind})=>{
+  const a={id,kind,parts:[],root:env.group(),route:env.crowd.near[0],angle:0,x:1,z:0}
+  audio.rig(a);return a
+ })
+ audio.sound(true)
+ const flush=()=>new Promise(done=>setImmediate(done))
+ await flush()
+ p.set(0,2,0)
+ for(const a of pets.slice(0,2))audio.patrol(a,.02,1)
+ audio.approach(30)
+ await flush()
+ assert.equal(played.length,3)
+ assert(played[0].length&&played[1].length&&played[2].getChannelData)
+ audio.sound(false)
+ assert.equal(stopped.length,3)
+ ctx.currentTime=7;audio.approach(60);await flush()
+ assert.equal(played.length,3)
+ console.log('Dog, cat and hawk cues, stop and mute OK')
+}
+audioTest().catch(e=>{console.error(e);process.exitCode=1})
