@@ -18,6 +18,8 @@ m.position.set(x,parent?y:y+riseAt(x,z),z);m.scale.set(w,h,d);m.rotation.set(rx,
 if(parent){parent.add(m);m.castShadow=true;m.receiveShadow=true}else{m.updateMatrix();if(!batch.has(geo))batch.set(geo,[]);batch.get(geo).push([m.matrix,new T.Color(c)])}return m}
 const box=(...a)=>obj(cube,...a),ball=(...a)=>obj(round,...a),cyl=(...a)=>obj(tube,...a),solid=(x,z,w,d,h)=>solids.push({x,z,w:w/2,d:d/2,h})
 const wood=0x79452e
+const surveyedCount=homes.length
+homes.push(...inferred)
 for(let a of homes)if(a.reduce((s,[x,z],i)=>s+x*a[(i+1)%a.length][1]-z*a[(i+1)%a.length][0],0)<0)a.reverse()
 for(let list of [homes,roads.map(r=>r[2]),parks.map(r=>r[1]),[grove]])for(let pts of list)for(let q of pts)q[0]*=-1
 const compressed=assets()
@@ -168,11 +170,11 @@ function mapBase(){
  }
  blocks.forEach((b,i)=>{
   if((outlines||b.parish)&&Math.abs(b.x-mapX)<300&&Math.abs(b.z-mapZ)<300){
-   path(b.pts);ink.fillStyle=b.parish?'#ac744f':i<survey.osm?'#178276':'#46789c';ink.fill()
+   path(b.pts);ink.fillStyle=b.parish?'#ac744f':i>=surveyedCount?'#c47534':i<survey.osm?'#178276':'#46789c';ink.fill()
   }
  })
 }
-$('map').onclick=()=>{outlines=!outlines;note(outlines?'Verde · OSM     Azul · Microsoft':'Mapa de calles')}
+$('map').onclick=()=>{outlines=!outlines;note(outlines?'Verde · OSM     Azul · Microsoft     Naranja · Estimación':'Mapa de calles')}
 function hud(){world.hud();showHealth();maps();if(!$('report').hidden)city.info();
 g.fillStyle='#efe4c9';g.fillRect(0,0,240,240);g.save();g.translate(120,120);g.rotate(-yaw);g.translate(-p.x,-p.z)
 function path(pts){g.beginPath();for(let a of pts)g.lineTo(...a)}
@@ -313,7 +315,7 @@ if(walking){
   C.lookAt(p.x+dx*1.35,p.y+.28+pitch*1.65,p.z+dz*1.35)
  }
 }
-crowd.camera();world.view();play.project();crowd.render();renderMotos();street.update();weather.update()
+crowd.camera();play.plus.parade.camera();world.view();play.project();crowd.render();renderMotos();street.update();weather.update()
 if(t>next){hud();next=t+.1}
 film();play.plus.clips.draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame)

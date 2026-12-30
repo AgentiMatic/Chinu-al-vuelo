@@ -10,17 +10,17 @@ const window={AudioContext:class{
  createGain(){return {connect(){},gain:{setTargetAtTime(x){assert(Number.isFinite(x))}}}}
 }}
 const {voices,voiceLines,voiceClips}=new Function('window','document','fetch','$','p','yaw','t',read('lines.js')+read('voices.js')+';return {voices,voiceLines,voiceClips}')(window,document,async f=>({arrayBuffer:()=>f}),()=>bubble,{x:0,y:10,z:0},0,0)
-const audio=Array.from({length:12},(_,i)=>execFileSync('ffmpeg',['-v','error','-i','dist/voz'+i+'.mp3','-ar','8000','-ac','1','-f','s16le','-']))
+const audio=Array.from({length:17},(_,i)=>execFileSync('ffmpeg',['-v','error','-i','dist/voz'+i+'.mp3','-ar','8000','-ac','1','-f','s16le','-']))
 voices.unlock()
 setImmediate(async()=>{
- assert.equal(voiceLines.length,96)
- for(let i=0;i<96;i++){
+ assert.equal(voiceLines.length,126)
+ for(let i=0;i<126;i++){
   const [track,start,len]=voiceClips[i]
   voices.say(i,{u:1,v:0})
   await Promise.resolve()
   assert.equal(bubble.textContent,voiceLines[i])
   assert.equal(bubble.hidden,false)
-  assert.deepEqual(plays.pop(),['voz'+track+'.mp3',0,start,len])
+  assert.deepEqual(plays.pop(),['voz'+track+'.mp3'+(track===10?'?v=2':''),0,start,len])
   const b=audio[track],lo=Math.round(start*8000),hi=Math.round((start+len)*8000)
   assert(hi*2<=b.length)
   let peak=0
@@ -28,5 +28,5 @@ setImmediate(async()=>{
   assert(peak>5000)
  }
  voices.stop();assert.equal(voices.update(),false)
- console.log('96 recorded lines and captions OK')
+ console.log('126 recorded lines and captions OK')
 })

@@ -123,11 +123,21 @@ function pedestrians(){
    }
   }
  }
+ // Vendors carry their goods on foot along the garden paths.
+ const products=['Yuca','Mango biche','Aguacate','Plátano','Bollo de maíz','Coco frío']
+ const aprons=['#ab4132','#ef8c28','#37856e','#bb436d','#3982a8','#258e9c']
+ for(const [i,z] of [-29,9,28,-18,18,-8].entries()){
+  const left=i%2===0
+  spawn(left?-27:9,z,left?-9:27,z,.25+.09*i)
+  const a=all.at(-1)
+  Object.assign(a,{product:products[i],stock:i,older:true,long:true,woven:false,hat:false,regional:false,
+   pace:.76+i*.052,shirt:'#fff0d5',pants:aprons[i],hair:'#46332b'})
+ }
  function locate(a){a.u=a.x+a.dx*a.dist;a.v=a.z+a.dz*a.dist}
  function clear(){
   groups=null;voices.stop();hits=0;aim=false;cut=false;focus=null;until=0;near.length=0
   bubble.hidden=reticle.hidden=true;button.setAttribute('aria-pressed','false')
-  for(let a of all){a.simAt=t;a.checkAt=0;a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.partner=null;a.recognized=-100;a.lastAside=a.startled=-10;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;locate(a);a.prevX=a.u;a.prevZ=a.v}
+  for(let a of all){a.simAt=t;a.checkAt=0;a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.partner=null;a.recognized=-100;a.lastAside=a.startled=-10;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;a.lastCall=-100;locate(a);a.prevX=a.u;a.prevZ=a.v}
  }
  function toggle(){
   if(walking)return
@@ -144,6 +154,7 @@ function pedestrians(){
    else groups[a.id%12].push(a)
   }
  }
+ let procession=[]
  function update(frameDt){
   near.length=0
   if(!groups)schedule()
@@ -165,7 +176,7 @@ function pedestrians(){
    const dt=Math.max(frameDt,Math.min(1,t-a.simAt));a.simAt=t
    a.prevX=a.u;a.prevZ=a.v
    if(a.riding>t)continue
-   if(a.lastCry>=0&&t-a.lastCry>9&&t-a.recognized>25&&p.y<15&&!voices.speaking&&Math.hypot(p.x-a.u,p.z-a.v)<5){
+   if(!a.product&&a.lastCry>=0&&t-a.lastCry>9&&t-a.recognized>25&&p.y<15&&!voices.speaking&&Math.hypot(p.x-a.u,p.z-a.v)<5){
     a.recognized=t;voices.say(68+Math.floor(Math.random()*3),a,'Te reconoció')
    }
    let age=t-a.reaction,protest=age<2.25,run=age>=2.25&&age<5.6
@@ -193,12 +204,19 @@ function pedestrians(){
    }
    if((a.u-p.x)**2+(a.v-p.z)**2<110*110)near.push(a)
   }
+  if(typeof play!=='undefined'){
+   procession=play.plus.parade.people
+   for(const a of procession)if(play.plus.parade.preview||(a.u-p.x)**2+(a.v-p.z)**2<155*155)near.push(a)
+  }
  }
+ const dancerCries=shuffleBag([108,109,110,111,112,113]),partnerCries=shuffleBag([102,103,104,105])
+ const drumCries=shuffleBag([96,97]),bandCries=shuffleBag([106,107])
+ const solo={flauta:98,trompeta:99,'acordeón':100,guache:101}
  function impact(q,oldY){
   let victim=null,best=.64**2
-  for(let a of all){
+  for(const list of [all,procession])for(let a of list){
    if(a.riding>t||Math.abs(a.u-q.x)>1.2||Math.abs(a.v-q.z)>1.2)continue
-   let head=.09+(a.woven?1.88:1.79)*a.size
+   let head=.09+((a.woven?1.88:1.79)-.42*(a.duck||0))*a.size
    if(oldY<head-.16||q.y>head+.15)continue
    let f=Math.min(1,Math.max(0,(oldY-head)/Math.max(.0001,oldY-q.y)))
    let d=(a.prevX+(a.u-a.prevX)*f-q.x)**2+(a.prevZ+(a.v-a.prevZ)*f-q.z)**2
@@ -216,7 +234,18 @@ function pedestrians(){
   else if(a.boss)id=87
   else if(a.film>t)id=83
   else if(a.long&&a.id%2===0)id=86
-  a.cry=voiceLines[id];protest(a,id,track)
+  if(a.fiesta){
+   play.plus.parade.scatter(a)
+   const soloId=solo[a.role]
+   id=a.long?dancerCries():a.role==='pareja'?partnerCries():a.role==='tambora'?drumCries():
+    a.cry===voiceLines[soloId]?bandCries():soloId
+   const partner=procession.find(b=>!b.long&&b!==a&&Math.abs(b.row-a.row)<=1&&b.smear<=t)
+   const reply=partner?[[id===107?105:id===105?107:Math.random()<.5?105:107,partner,'Comparsa']]:[]
+   voices.say(id,a,a.row<6?'Comparsa':'Banda',reply)
+  }else if(a.product){
+   id=120+a.stock;voices.say(id,a,a.product)
+  }else protest(a,id,track)
+  a.cry=voiceLines[id]
   a.lastCry=t
   focus=a;until=t+2.15
   if(walking){until=0}
@@ -257,15 +286,21 @@ function pedestrians(){
  function pose(a,draw){
   let age=t-Math.max(a.reaction,a.startled),aside=a.partner&&t-a.reaction>=2.15
   let angry=aside?voices.actor===a:age<(a.startled>a.reaction?1.3:2.25),run=!aside&&t-a.reaction>=2.25&&t-a.reaction<5.6
+  if(a.fiesta){angry=age<1.05;run=a.sprint}
   let angle=aside?Math.atan2(a.partner.u-a.u,a.partner.v-a.v):angry?a.turn:Math.atan2(a.dx*a.sign,a.dz*a.sign)
   if(a.domino)angle=Math.atan2(-17-a.u,17-a.v)
   else if(a.film>t||a.cover>t||a.sweep>t)angle=a.turn
   let ca=cos(angle),sa=sin(angle),scale=a.size
   let wave=a.moving?sin(a.phase):0,hop=angry?.21*Math.max(0,sin(Math.min(pi,age*9))):0
   let y=.124+(gpu?riseAt(a.u,a.v):0)+scale*(.025*Math.abs(wave)+hop)
-  function pt(x,h,z){return [a.u+scale*(x*ca+z*sa),y+h*scale,a.v+scale*(z*ca-x*sa)]}
+  function pt(x,h,z){
+   if(a.duck){
+    z+=a.duck*(.22*Math.max(0,h-.91)+.21*Math.max(0,1-Math.abs(h-.5)/.4))
+    h-=.42*a.duck*Math.min(1,h/.9)
+   }
+   return [a.u+scale*(x*ca+z*sa),y+h*scale,a.v+scale*(z*ca-x*sa)]}
   function part(A,B,width,c,depth=width){draw(A,B,scale*width,c,scale*depth,angle)}
-  const close=angry||Math.hypot(p.x-a.u,p.z-a.v)<17
+  const close=angry||a.fiesta&&play.plus.parade.preview||Math.hypot(p.x-a.u,p.z-a.v)<17
   function cloth(A,B,width,c,depth=width,taper=false){draw(A,B,scale*width,c,scale*depth,angle,taper?2:1)}
   function disc(x,h,z,w,d,thick,c){cloth(pt(x,h-thick/2,z),pt(x,h+thick/2,z),w,c,d)}
   const white='#fffef2',dark='#231c19'
@@ -327,8 +362,10 @@ function pedestrians(){
    }
    part(pt(0,1.645,tilt+.108),pt(0,1.61,tilt+.13),.026,a.skin)
    part(pt(-.018,1.581,tilt+.121),pt(.018,1.581,tilt+.121),angry?.024:.009,'#522d28')
-   if(a.id%5===0)part(pt(-.033,1.556,tilt+.101),pt(.033,1.556,tilt+.101),.022,a.hair,.026)
+   if(!a.long&&a.id%5===0)part(pt(-.033,1.556,tilt+.101),pt(.033,1.556,tilt+.101),.022,a.hair,.026)
   }
+  if(a.product)merchandise(a,pt,part,cloth,disc,close)
+  if(a.fiesta)comparsa(a,pt,part,cloth,disc,close)
   for(let s of [-1,1]){
    let hip=pt(s*.106,.9,0),knee=pt(s*.11,.52,.08+s*gait*.49),foot=pt(s*.117,.12+Math.max(0,-s*cos(a.phase))*(a.moving?(run?.21:.09):0),s*gait)
    if(a.regional){
@@ -352,10 +389,17 @@ function pedestrians(){
     part(foot,[foot[0]+.15*sa,foot[1]-.04,foot[2]+.15*ca],.132,a.id%2?white:dark)
    }
    let shoulder=pt(.20*s,1.39,tilt),elbow=pt(.256*s,1.105,tilt-.51*s*gait),hand=pt(.23*s,.865+(run?.34:0),tilt+.07-s*gait)
+   if(a.fiesta)[elbow,hand]=festHands(a,s,pt)
    if(angry){
     let flail=sin(age*13+s)
     elbow=pt(.45*s,1.55+.17*flail,.025)
     hand=s===1&&age>.47?pt(.065*flail,1.88,tilt+.045):pt(s*(.52+.12*flail),1.84+.18*flail,.12)
+   }
+   if(a.duck>.18&&(!a.fiesta||a.row<6)){
+    elbow=pt(s*.36,1.49,.18);hand=pt(s*.14,1.84,.07)
+   }
+   if(a.product&&(s<0||!angry)){
+    elbow=pt(.32*s,1.04,.08);hand=pt(.29*s,1.01,.37)
    }
    if(a.domino){
     const sip=s<0?Math.max(0,sin(t*.87+a.id))**4:0
@@ -451,11 +495,32 @@ function pedestrians(){
     parts.push({A,B,z:z-w*.28,wide,c,rx,ry})
    }else parts.push({A,B,z,wide,c,kind})
   })
+  if(a.role==='falda')canvasSkirt(a,project,parts)
   parts.sort((x,y)=>y.z-x.z)
   g.save()
   let [x,y,z]=project(a.u,a.v,.095)
   if(z>.2){g.beginPath();g.ellipse(x,y,H*.35/z,H*.085/z,0,0,7);g.fillStyle='#15232b50';g.fill()}
-  for(let {A,B,z,wide,c,kind,rx,ry} of parts){
+  for(let {A,B,z,wide,c,kind,rx,ry,poly,floral,fold} of parts){
+   if(poly){
+    g.beginPath();for(const q of poly)g.lineTo(q[0],q[1]);g.closePath()
+    g.fillStyle=g.strokeStyle=c;g.lineWidth=.65;g.fill();g.stroke()
+    g.fillStyle='rgba(47,15,22,'+fold+')';g.fill()
+    if(floral&&z<24){
+     const [q,r,v,w]=poly,dx=r[0]+v[0]-q[0]-w[0],dy=r[1]+v[1]-q[1]-w[1]
+     const size=Math.min(Math.hypot(dx,dy)*.088,H*.024/z)
+     if(size>.58){
+      g.save();g.clip()
+      g.translate((q[0]+r[0]+v[0]+w[0])/4,(q[1]+r[1]+v[1]+w[1])/4)
+      g.scale(size,size)
+      g.fillStyle='#285a42'
+      for(let f of [-1,1]){g.beginPath();g.ellipse(f,1,.49,1.53,-f*.67,0,7);g.fill()}
+      g.fillStyle='#df342b'
+      for(let i=0;i<5;i++){g.beginPath();g.arc(.69*cos(i*1.257),.69*sin(i*1.257),.62,0,7);g.fill()}
+      g.fillStyle='#f9c442';g.beginPath();g.arc(0,0,.44,0,7);g.fill();g.restore()
+     }
+    }
+    continue
+   }
    if(rx){
     g.fillStyle=c;g.beginPath();g.ellipse(B[0],(A[1]+B[1])/2,rx,Math.max(.65,ry+Math.abs(A[1]-B[1])/2),0,0,7);g.fill();continue
    }
@@ -472,4 +537,40 @@ function pedestrians(){
   g.restore()
  }
  return {occluded,update,nearMiss,impact,clear,camera,toggle,paint,render,near,all,get aim(){return aim},get cut(){return cut},get hits(){return hits}}
+}
+
+// Draw the same apron, sling and produce in either renderer.
+function merchandise(a,pt,part,cloth,disc,close){
+ const k=a.stock,cold=k===5
+ const bar=(x,y,z,X,Y,Z,w,c)=>part(pt(x,y,z),pt(X,Y,Z),w,c)
+ cloth(pt(0,.71,.135),pt(0,1.32,.145),.345,a.pants,.042)
+ for(const s of [-1,1])bar(s*.16,1.4,.103,s*.262,1.01,.455,.038,'#6b4832')
+ const rim=cold?'#e9faf9':'#efc487'
+ disc(0,.929,.43,.65,.46,.184,cold?'#16759c':'#b66b35')
+ for(let i=0;i<3;i++)disc(0,.86+.076*i,.43,.67,.47,.018,rim)
+ if(close&&!cold)for(let i=0;i<18;i++){
+  const x=.319*cos(i*.349),z=.43+.223*sin(i*.349)
+  bar(x,.852,z,x,1.016,z,.017,'#754627')
+ }
+ for(let i=0;i<(cold?3:6);i++){
+  const x=(i%3-1)*.169,z=cold?.43:.352+.15*(i>=3?1:0),y=1.058+.013*sin(i*5)
+  if(k===0){
+   bar(x-.06,y,z-.09,x+.04,y+.038,z+.093,.088,'#784121')
+   bar(x+.04,y+.038,z+.093,x+.045,y+.04,z+.102,.077,'#fff3ce')
+  }else if(k===1)bar(x,y,z,x+.04,y+.05,z+.03,.119,i%2?'#97bb38':'#e9ac2e')
+  else if(k===2){
+   bar(x,y,z,x,y+.025,z,.129,'#3c6228')
+   bar(x,y+.04,z,x+.029,y+.094,z,.082,'#719635')
+  }else if(k===3){
+   bar(x-.049,y+.053,z-.08,x,y,z,.067,'#7e9d22')
+   bar(x,y,z,x+.06,y+.024,z+.098,.069,'#a9b531')
+  }else if(k===4){
+   bar(x,y,z-.06,x,y,z+.06,.098,'#d5b461')
+   bar(x-.051,y+.04,z,x+.051,y+.04,z,.012,'#76411c')
+  }else{
+   bar(x,y,z,x,y+.07,z,.163,'#619038')
+   disc(x,y+.13,z,.108,.103,.024,'#fff1cd')
+   bar(x,y+.13,z,x+.04,y+.255,z,.012,'#e44036')
+  }
+ }
 }

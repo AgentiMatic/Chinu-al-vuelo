@@ -150,13 +150,25 @@ continue}
  if(A[2]<85){g.strokeStyle='#342a23cc';g.lineWidth=Math.min(8,h*.09/A[2]);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke()}
  }
  }
- if(crowd.cut||walking||C.position.y<b.h||roof.some(q=>q[2]<.2))continue
- for(let quad of b.gables){path(quad.map(q=>project(...q)));g.fillStyle='#886f58';g.fill()}
+ if(crowd.cut||walking||C.position.y<b.h)continue
+ for(let quad of b.gables){if(quad.some(q=>project(...q)[2]<.2))continue;path(quad.map(q=>project(...q)));g.fillStyle='#886f58';g.fill()}
  let [e,s]=geo(b.x,b.z),L=layers.find(l=>l.m.image&&Math.max(Math.abs(e),Math.abs(s))<l.n/2-10)
  for(let face of b.faces){
  let poly=face.map(q=>project(...q))
- if(poly.some(q=>q[2]<.5))continue
- path(poly);g.save();g.clip()
+ // Clip the individual roof triangle at the near plane. Keep world-space
+ // coordinates for the texture basis even if the clipped polygon has four corners.
+ if(poly.some(q=>q[2]<.2)){
+  const clipped=[]
+  for(let j=0;j<3;j++){
+   const k=(j+1)%3,a=poly[j][2],b=poly[k][2]
+   if(a>=.2)clipped.push(face[j])
+   if((a<.2)!==(b<.2))clipped.push(face[j].map((v,i)=>v+(face[k][i]-v)*(.2-a)/(b-a)))
+  }
+  if(clipped.length<3)continue
+  clipped.side=face.side;face=clipped;poly=face.map(q=>project(...q))
+ }
+ g.fillStyle=b.tile?'#a6674e':'#99958b';path(poly);g.fill()
+ g.save();g.clip()
  let tile=roofs[b.tile].image,close=d<53&&tile
  if(close||L){
  let map=close?tile:L.m.image

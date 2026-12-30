@@ -17,3 +17,7 @@ Con fotografías propias o autorizadas, usar python tools/capture.py fotos centr
 El botón Mapa permite seleccionar a la vez el GLB y opcionalmente un .splat de 32 bytes por punto con el mismo marco, más un JSON como {"lat":9.10434205,"lon":-75.39894105,"heading":114.33,"height":0}. heading expresa el azimut del eje −Z en grados desde el norte. height es la altura del origen sobre el terreno en metros. Sin JSON, la ubicación y orientación se toman del jugador. La captura se superpone, no elimina automáticamente las fachadas subyacentes. Cuando hay gaussianas, el GLB se oculta y solo alimenta la colisión cenital. La colisión trata la superficie superior como sólida. No admite interiores bajo el techo. No se suben archivos al servidor. Las capturas se descartan al salir. Ejecutar node tools/test-scan.cjs para la prueba sintética de ordenación y altura.
 
 Texturas de superficie de Poly Haven (CC0) correspondientes a grass_path_2, aerial_grass_rock y red_brick_pavers. Los senderos y jardines del parque son recreaciones aproximadas.
+
+## Cobertura de calles y viviendas estimadas
+
+Ejecutar /usr/bin/python3 tools/infill.py desde la raíz tras actualizar las calles o las huellas base. Requiere GDAL con GEOS, Pillow y Node. Genera dist/inferred.js a partir de muestras de la ortofoto y excluye las vías, retiros, plazas, parques y huellas ya ocupadas. Los polígonos en naranja son aproximaciones con colisión y fachadas procedurales. No pertenecen al inventario original de sectores de detalle.

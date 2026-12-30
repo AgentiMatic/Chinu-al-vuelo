@@ -133,7 +133,7 @@ function cinema(){
 function palms(){
  const pos=[],colors=[]
  const tri=(u,v,w,c)=>{pos.push(...u,...v,...w);for(let i=0;i<3;i++)colors.push(...new T.Color(c).toArray())}
- for(let [x,z] of [[-25,15],[23,16],[-25,-19],[22,-17],[-25,-36],[22,-37]]){
+ for(let [x,z] of [[-27,13],[21,13]]){
   let y=riseAt(x,z),H=9.5+1.42*sin(8*x+z)
   const trunk=f=>[x+f*f*.68,y+H*f,z+Math.sin(f*3)*.22]
   for(let k=0;k<48;k++){

@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('node:assert'),{T,terrain,altitude,blocks}=require('./scene.cjs')
-assert(terrain(0,24)<1);assert(blocks.length===3381);assert(altitude(0,24)>120)
+assert(terrain(0,24)<1);assert(blocks.length===3381+require("vm").runInNewContext(fs.readFileSync("dist/inferred.js","utf8")+";inferred.length"));assert(altitude(0,24)>120)
 let index=JSON.parse(fs.readFileSync('dist/tiles/tileset.json')).root
 const draco=require('draco3dgltf')
 draco.createDecoderModule({}).then(D=>{

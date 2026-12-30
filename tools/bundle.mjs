@@ -12,4 +12,4 @@ for(const f of readdirSync(root))if(/^(chinu-[a-f0-9]+\.js|play-[a-f0-9]+\.css)$
 write(filename,code)
 write(style,css)
 write('index.html',page.replace(tags,(_,f)=>f===files[0]?'<script src="'+filename+'"></script>':'').replace('play.css',style))
-write('sw.js',read('sw.js').replace("'01'",JSON.stringify(version)).replace(/'play.css',.*?"game.js"/,JSON.stringify(style)+','+JSON.stringify(filename)))
+write('sw.js',read('sw.js').replace(/prefix\+'[0-9]+'/, 'prefix+'+JSON.stringify(version)).replace(/'play.css',.*?"game.js"/,JSON.stringify(style)+','+JSON.stringify(filename)))

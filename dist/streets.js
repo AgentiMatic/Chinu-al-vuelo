@@ -28,6 +28,28 @@ function streets(){
     }
   }
  }
+ // Permanent street network beneath the rolling high-detail tiles, also visible
+ // above their fade altitude or while textures are being fetched.
+ const overview=document.createElement('canvas')
+ overview.width=overview.height=2048
+ const ctx=overview.getContext('2d')
+ ctx.translate(1024,1024);ctx.lineCap=ctx.lineJoin='round'
+ for(const border of [true,false])for(const [,w,pts,surface] of roads){
+  ctx.beginPath()
+  for(const [x,z] of pts)ctx.lineTo(x,z)
+  ctx.lineWidth=.87*w+(border?4:0)
+  ctx.strokeStyle=border?'#c6bba7ae':w<=4||surface==='concrete'?'#b8afa2d9':/dirt|gravel|unpaved|ground/.test(surface)?'#ac906dda':'#777572d4'
+  ctx.stroke()
+ }
+ if(gpu){
+  const texture=new T.CanvasTexture(overview)
+  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4
+  const geometry=new T.PlaneGeometry(2048,2048,256,256),pos=geometry.attributes.position
+  for(let k=0;k<pos.count;k++)pos.setZ(k,riseAt(pos.getX(k),-pos.getY(k)))
+  geometry.computeVertexNormals()
+  const layer=new T.Mesh(geometry,new T.MeshLambertMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
+  layer.rotation.x=-pi/2;layer.position.y=.065;layer.renderOrder=-2;layer.receiveShadow=true;S.add(layer)
+ }
  let epoch=0,alpha=0
  function allocate(){
   const canvas=document.createElement('canvas'),mask=document.createElement('canvas')
@@ -63,6 +85,9 @@ function streets(){
  }
  function raster(ctx,maskCtx,cx,cz,radius){
   let size=ctx.canvas.width
+  // Recycled canvases retain the source-atop used for the wear pass.
+  // Without resetting it, every paint on a cleared slot is transparent.
+  ctx.globalCompositeOperation=maskCtx.globalCompositeOperation='source-over'
   ctx.resetTransform();ctx.clearRect(0,0,size,size)
   ctx.scale(size/(2*radius),size/(2*radius));ctx.translate(radius-cx,radius-cz)
   function pattern(img,size){
@@ -87,7 +112,7 @@ function streets(){
     }
    }
   }
-  ctx.globalCompositeOperation='source-atop'
+  ctx.save();ctx.globalCompositeOperation='source-atop'
   for(let [x,z,a,b,l] of segments){
    if(!l||Math.abs(x-cx)>l+radius+10||Math.abs(z-cz)>l+radius+10)continue
    ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(b,a))
@@ -100,6 +125,7 @@ function streets(){
    }
    ctx.restore()
   }
+  ctx.restore()
   for(let b of blocks)if(Math.abs(b.x-cx)<radius+30&&Math.abs(b.z-cz)<radius+30){
    ctx.beginPath();for(let [x,z] of b.pts)ctx.lineTo(x+b.h*.48,z-b.h*.27);ctx.closePath()
    ctx.fillStyle='#121e3257';ctx.fill()
@@ -116,27 +142,28 @@ function streets(){
    S.environment.colorSpace=T.SRGBColorSpace;S.environment.mapping=T.EquirectangularReflectionMapping
   }
   if(changed){epoch++;changed=false}
-  alpha=Math.max(0,Math.min(1,(68-p.y)/37))
+  const eye=C.position,alt=Math.max(0,eye.y)
+  alpha=Math.max(0,Math.min(1,(94-alt)/44))
   if(!asphalt.image||!concrete.image){
-   if(t<4)return
+   // Draw with a neutral pattern immediately, then repaint on image load.
    for(let tex of [asphalt,concrete])if(!tex.image){
     const img=document.createElement('canvas');img.width=img.height=64
     const context=img.getContext('2d');context.fillStyle=tex===asphalt?'#726f69':'#c7bda9';context.fillRect(0,0,64,64)
     tex.image=img;tex.needsUpdate=true
    }
   }
-  const x0=Math.round(p.x/span),z0=Math.round(p.z/span)
-  const lead=Math.max(-18,Math.min(18,speed*.6)),px=p.x+sin(yaw)*lead,pz=p.z-cos(yaw)*lead
+  const x0=Math.round(eye.x/span),z0=Math.round(eye.z/span)
+  const lead=Math.max(-18,Math.min(18,speed*.6)),px=eye.x+sin(yaw)*lead,pz=eye.z-cos(yaw)*lead
   let best=Infinity,target
   for(const [key,q] of active)if(Math.abs(q.cx/span-x0)>2||Math.abs(q.cz/span-z0)>2){
    active.delete(key);q.free=true
    if(gpu)q.plane.visible=false
    else q.canvas.style.opacity=0
   }
-  if(p.y<75)for(let i=x0-2;i<=x0+2;i++)for(let j=z0-2;j<=z0+2;j++){
+  if(alt<110)for(let i=x0-2;i<=x0+2;i++)for(let j=z0-2;j<=z0+2;j++){
    const key=i*1000+j,q=active.get(key)
    if(q?.epoch===epoch)continue
-   const d=(i*span-px)**2+(j*span-pz)**2
+   const d=(i*span-px)**2+(j*span-pz)**2+(q?10000:0)
    if(d<best){target={key,q,x:i*span,z:j*span};best=d}
   }
   // One raster, mesh update and texture upload at most per frame.
@@ -156,7 +183,13 @@ function streets(){
    el.style.transform='matrix3d('+[...I.map((v,i)=>v-O[i]),...J.map((v,i)=>v-O[i]),0,0,1,0,...O].join(',')+')'
    el.style.opacity=opacity
   }
-  for(const q of active.values())projectTile(q.canvas,q.cx,q.cz,half,3,alpha)
+  projectTile(overview,0,0,1024,3,1)
+  for(const q of active.values()){
+   // Same world-space fade as the shader so the 5x5 boundary never shows as a square.
+   const x=C.position.x-q.cx+half,z=C.position.z-q.cz+half
+   q.canvas.style.maskImage='radial-gradient(circle at '+100*x/span+'% '+100*z/span+'%, black '+58*q.canvas.width/span+'px, transparent '+91*q.canvas.width/span+'px)'
+   projectTile(q.canvas,q.cx,q.cz,half,4,alpha)
+  }
   if(sky.image){
    back.style.backgroundImage='url('+sky.image.src+')';back.style.backgroundSize='auto 250%';back.style.backgroundPosition=(-yaw*innerHeight*.796)+'px '+(walking?'56%':'80%')
   }

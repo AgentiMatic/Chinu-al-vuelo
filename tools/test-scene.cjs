@@ -14,13 +14,21 @@ require(process.cwd()+'/dist/kit.js')
 for(let N of ['RGBELoader','KTX2Loader','GLTFLoader'])GeoKit[N].prototype.load=()=>{}
 let code=fs.readFileSync('dist/index.html','utf8').split('<script src="').slice(1).map(q=>q.split('"')[0]).filter(f=>!['kit.js','three.js'].includes(f)).map(n=>fs.readFileSync('dist/'+n,'utf8')).join('\n')
 const R={isWebGLRenderer:true,extensions:{has:()=>true},capabilities:{isWebGL2:true},shadowMap:{},domElement:{},getDrawingBufferSize:v=>v.set(800,450),setRenderTarget(){},render(s,c){s.updateMatrixWorld()}}
-const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {bird,pose,shots:()=>({drops,spots,count}),layers,riseAt,shops,world,motos,voices,health,solid,cars,crowns,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
+const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {advance(seconds){t+=seconds},voiceLines,blocks,street,surveyedCount,bird,pose,shots:()=>({drops,spots,count}),layers,riseAt,shops,world,motos,voices,health,solid,cars,crowns,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
 setImmediate(()=>{
  console.log(test.city.traffic.length,test.S.children.length,test.crowd.all.length)
  assert.equal(test.city.traffic.length,1609)
  assert(test.cars.fleet.length>0)
  assert.equal(new Set(test.crowns.map(c=>c[4])).size,6)
  assert.equal(new Set(test.crowns.filter(c=>Math.hypot(c[0],c[1])<60).map(c=>c[4])).size,6)
+ const plaza=test.crowns.filter(([x,z])=>x>-40&&x<35&&z>-40&&z<38)
+ assert.equal(plaza.length,4)
+ assert(plaza.every(([x,z])=>Math.abs(x)>18&&Math.abs(z)>9))
+ const added=test.blocks.slice(test.surveyedCount)
+ assert(added.length>1000)
+ assert(added.every(b=>Math.abs(b.x)>40||b.z>42||b.z< -95))
+ assert(test.S.children.some(o=>o.renderOrder===-2&&o.geometry.parameters.width===2048))
+ console.log('Open plaza and continuous streets OK, inferred homes:',added.length)
  // Check the rendered elevations, including the inner and outer ortho layers.
  const point=new T.Vector3()
  for(const {mesh,n} of test.layers){
@@ -189,6 +197,66 @@ setImmediate(()=>{
  assert.equal(test.voices.actor,car)
  test.cars.update(3,[]);test.cars.update(.1,[])
  assert(car.velocity>0)
+ test.play.escape();click('home');click('modes');click('fiesta')
+ const parade=test.play.plus.parade
+ for(let k=0;k<12;k++)test.frame(cursor+=38)
+ console.log('Desfile',parade.routes.length,[...new Set(parade.routes.map(q=>q.name))])
+ assert(parade.active&&parade.preview)
+ assert.equal(parade.people.length,18)
+ assert.equal(parade.people.filter(a=>a.role==='falda').length,6)
+ assert(test.crowd.near.some(a=>a.fiesta))
+ const dancer=parade.people[1],u=dancer.u,v=dancer.v,angle=dancer.heading
+ test.frame(cursor+=221)
+ assert(dancer.u!==u||dancer.v!==v)
+ assert.notEqual(angle,dancer.heading)
+ assert(test.C.position.toArray().every(Number.isFinite))
+ for(const a of [dancer,parade.people[12]]){
+  assert.strictEqual(test.crowd.impact({x:a.u,z:a.v,y:1.35},2.4),a)
+  assert.strictEqual(test.voices.actor,a)
+  for(let i=0;i<10;i++)test.frame(cursor+=50)
+  assert(a.duck>.8&&parade.people.some(b=>b!==a&&b.duck>.5))
+  for(let i=0;i<22;i++)test.frame(cursor+=50)
+  assert(a.sprint&&Number.isFinite(a.u+a.v))
+  for(let i=0;i<84;i++)test.frame(cursor+=50)
+  assert(!a.sprint&&!a.duck)
+ }
+ for(const [i,expected] of [[13,100],[14,98],[15,99],[16,101],[17,null],[0,null]]){
+  const a=parade.people[i]
+  a.prevX=a.u;a.prevZ=a.v
+  assert.strictEqual(test.crowd.impact({x:a.u,z:a.v,y:1.35},2.4),a)
+  const id=test.voiceLines.indexOf(a.cry)
+  if(expected)assert.equal(id,expected)
+  else assert(i===17?[96,97].includes(id):id>=102&&id<=105)
+ }
+ console.log('Dancer and drummer hits, neighbor duck, voice, sprint and recovery OK')
+ test.play.escape();click('home');click('free')
+ assert(!parade.active)
+ const sellers=test.crowd.all.filter(a=>a.product)
+ assert.equal(new Set(sellers.map(a=>a.product)).size,6)
+ for(const a of sellers){
+  assert(a.vendor&&a.long)
+  test.p.set(a.u,3,a.v)
+  test.advance(31);test.voices.stop()
+  test.play.plus.props.update(.02,'free')
+  assert.strictEqual(test.voices.actor,a)
+  assert.equal(ui.textContent,test.voiceLines[114+a.stock])
+  assert.strictEqual(test.crowd.impact({x:a.u,z:a.v,y:1.35},2.4),a)
+  assert.equal(a.cry,test.voiceLines[120+a.stock])
+  assert.strictEqual(test.voices.actor,a)
+ }
+ console.log('Six vendor goods and matching spoken reactions OK')
+ let last=0,street
+ for(let i=0;i<10;i++){
+  const now=parade.next
+  assert(now-last>=89.999&&now-last<=120.001)
+  parade.step(now-.01);assert(!parade.active)
+  parade.step(now);assert(parade.active)
+  assert.notEqual(street,parade.active.name);street=parade.active.name
+  assert(parade.blocked({x:parade.people[0].u-3*parade.active.a,z:parade.people[0].v-3*parade.active.b,a:parade.active.a,b:parade.active.b}))
+  parade.step(now+48.01);assert(!parade.active&&!parade.people.length)
+  last=now
+ }
+ console.log('Parade schedule, positioning, dancers, band, traffic and cleanup OK')
  console.log('Vehicle movement, repeated driver hits, score, braking, restart and six tree types OK')
  console.log('Three challenge modes and timed attacks OK')
  console.log('Tap on C and space in flight OK')

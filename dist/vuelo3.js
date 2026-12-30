@@ -108,12 +108,13 @@ function temporada(save,write){
  const weatherAudio=[],styles=['Sin cinta','Turquesa','Coral','Dorada']
  const loop=(name,vol)=>{if(typeof Audio==='undefined')return;let m=new Audio(name+'.mp3');m.loop=true;m.volume=vol;weatherAudio.push(m)}
  loop('plaza',.19);loop('sabana',.1)
- function sound(on){for(let a of weatherAudio)if(on&&save.music!==false)a.play().catch(()=>{});else a.pause()}
+ const parade=desfile(save,weatherAudio)
+ function sound(on){parade.sound(on);for(let a of weatherAudio)if(on&&save.music!==false)a.play().catch(()=>{});else a.pause()}
  const props=barrio(save,net)
  const panel=$('status3')
  function reset(kind=''){
   if(mode==='room'&&kind!=='room')net.leave(score,height)
-  mode=kind;score=combo=height=chain=nightHits=boss=slow=action=idle=freeze=0;nextAttack=5;won=glide=false
+  parade.reset(kind==="fiesta");mode=kind;score=combo=height=chain=nightHits=boss=slow=action=idle=freeze=0;nextAttack=5;won=glide=false
   $('glide3').setAttribute('aria-pressed','false');props.reset();panel.hidden=true;panel.textContent=''
   if(save.date!==day()){save.date=day();save.daily=0}
  }
@@ -135,7 +136,7 @@ function temporada(save,write){
    if(mode==='boss'&&a===props.lady)boss++
    if(save.date!==day()){save.date=day();save.daily=0}
    if(++save.daily===goal()){save.coins+=25;note('¡Reto diario! +25 monedas')}
-   props.react(a)
+   if(!a.fiesta)props.react(a)
   }
   if(a||taxi)clips.capture(value,m.alt,combo)
   write()
@@ -155,6 +156,7 @@ function temporada(save,write){
  }
  function step(dt,ms){
   if(!play.playing||play.menu)return
+  parade.step(play.elapsed)
   net.update(dt,score,height)
   const elapsed=play.elapsed
   if(mode==='survive'&&elapsed>=nextAttack&&!world.fall){
@@ -171,7 +173,7 @@ function temporada(save,write){
   let title=mode==='night'?'Noche · '+nightHits+'/5':mode==='boss'?'La patrona · '+boss+'/3 · '+Math.round(Math.hypot(props.lady.u-p.x,props.lady.v-p.z))+' m':mode==='survive'?'Resiste · '+Math.min(90,Math.floor(elapsed))+'/90 s':net.label
   if(won)title='★ Reto superado'
   if(combo&&chain<t)combo=0
-  const msg=[title,score?score+' pts':'',combo>1?'×'+combo:'',props.hint].filter(Boolean).join(' · ')
+  const msg=[parade.label(),title,score?score+' pts':'',combo>1?'×'+combo:'',props.hint].filter(Boolean).join(' · ')
   panel.hidden=!msg;if(panel.textContent!==msg)panel.textContent=msg
   if(won){if(props.lady.boss){props.lady.boss=false;props.lady.wait=0}mode='free';won=false}
   props.update(dt,mode)
@@ -204,13 +206,13 @@ function temporada(save,write){
   else if(idle>3&&idle%13<1.8){head.rotation.y+=1.9*sin(pi*(idle%13)/1.8);head.rotation.x+=.44;tail.rotation.y+=.12*sin(t*13)}
   else if(idle>3&&idle%13>7&&idle%13<8.2){head.rotation.z=.38*sin(t*19);head.rotation.y=-.68}
  }
- function leave(){net.leave(score,height);sound(false);mode='';props.reset()}
+ function leave(){parade.reset();net.leave(score,height);sound(false);mode='';props.reset()}
  function customize(i){save.ribbon=i;write();props.style()}
  function progress(){return 'Récord · '+save.best+' pts · '+Math.floor(save.height)+' m<br>Reto diario · '+Math.min(goal(),save.daily||0)+'/'+goal()+' peatones · 25 monedas'}
  function unlock(){sound(true)}
  function buy(k){const cost=k==='nest'?25:15;if(save.coins>=cost&&save[k]<3&&(k!=='crew'||save.crew<save.nest)){save.coins-=cost;save[k]++;write()}}
  window.addEventListener?.('beforeinstallprompt',e=>{e.preventDefault();installEvent=e})
- return {net,clips,reset,hit,step,gamepad,peck,motion,progress,leave,unlock,sound,buy,customize,styles,props,
+ return {parade,net,clips,reset,hit,step,gamepad,peck,motion,progress,leave,unlock,sound,buy,customize,styles,props,
   install(){if(installEvent)installEvent.prompt();else $('pwaInfo').textContent='En el menú del navegador, elige Instalar aplicación o Añadir a pantalla de inicio.'},
   flip(){glide=!glide;$('glide3').setAttribute('aria-pressed',String(glide))},
   toggle(){save.music=save.music===false;write();sound(true)},

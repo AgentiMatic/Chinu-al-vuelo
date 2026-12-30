@@ -45,7 +45,9 @@ for(let j=0;j<2;j++){
 }
 let edge=[],roofUV=[[],[]],roofType=[[],[]]
 let roofs=['corrugated_iron_02','clay_roof_tiles_02'].map(n=>{let m=reliableTexture(loader,n+'.webp');m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;m.wrapS=m.wrapT=T.RepeatWrapping;return m})
+let originalSeed
 for(let pts of homes){
+ if(blocks.length===surveyedCount)originalSeed=seed
  let X=pts.map(q=>q[0]),Z=pts.map(q=>q[1]),x=(Math.min(...X)+Math.max(...X))/2,z=(Math.min(...Z)+Math.max(...Z))/2
  let church=Math.abs(x)<9&&Math.abs(z+63)<10
  let h=church?10:3+rand()*1.4+(rand()<.15?3:0),b={x,z,h,pts,parish:church}
@@ -95,6 +97,7 @@ for(let pts of homes){
  }
  }
 }
+if(originalSeed!==undefined)seed=originalSeed
 function draw(v,u,mat,colors){
  let geo=new T.BufferGeometry
  for(let [k,a,b] of [['position',v,3],['uv',u,2],['color',colors,3]])if(a)geo.setAttribute(k,new T.Float32BufferAttribute(a,b))
@@ -112,14 +115,39 @@ for(let i=0;i<2;i++){
  geom.setAttribute('detailUV',new T.Float32BufferAttribute(roofUV[i],2));geom.setAttribute('kind',new T.Float32BufferAttribute(roofType[i],1))
 }
 // Crown positions derived from local canopy colours
-let crowns=[]
+// Index road clearances once. Keep the sight line from the sign to the church open.
+const verges=new Map(),planted=new Map(),crowns=[]
+for(const [,w,pts] of roads)for(let i=1;i<pts.length;i++){
+ const [x,z]=pts[i-1],[X,Z]=pts[i],a=X-x,b=Z-z,r=w*.435+1.55
+ for(let u=Math.floor((Math.min(x,X)-r)/32);u<=Math.floor((Math.max(x,X)+r)/32);u++)
+ for(let v=Math.floor((Math.min(z,Z)-r)/32);v<=Math.floor((Math.max(z,Z)+r)/32);v++){
+  const key=u*10000+v
+  if(!verges.has(key))verges.set(key,[])
+  verges.get(key).push([x,z,a,b,r])
+ }
+}
+function plant(x,z,h,w,kind){
+ if(terrain(x,z)>1)return
+ for(const [X,Z,a,b,r] of verges.get(cell(x,z))||[]){
+  const f=Math.max(0,Math.min(1,((x-X)*a+(z-Z)*b)/(a*a+b*b||1)))
+  if((X+f*a-x)**2+(Z+f*b-z)**2<r*r)return
+ }
+ const key=cell(x,z)
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)
+ for(const c of planted.get(key+i*10000+j)||[])if((x-c[0])**2+(z-c[1])**2<((w+c[3])*.74)**2)return
+ const c=[x,z,h,w,kind]
+ if(!planted.has(key))planted.set(key,[])
+ planted.get(key).push(c);crowns.push(c)
+}
+// Shaded edges of the gardens, clear of the paths and the two palms.
+for(const c of [[-27,-23,5,4,2],[21,-12,6,4,0],[-29,23,5,4,4],[21,23,5,4,3]])plant(...c)
 for(let [x,z] of grove){
  if(Math.hypot(x,z)>370&&rand()>.24||terrain(x,z)>1)continue
  let h=5+rand()*5,sz=4+rand()*3
- if(Math.hypot(x,z)>9)crowns.push([x,z,h,sz])
+ if(x>-40&&x<35&&z>-40&&z<38)continue
+ if(Math.abs(x)<16&&z>=-92&&z<=-40)continue
+ plant(x,z,h,sz)
 }
-for(let x of [-32,-18,-7,9,22,30])crowns.push([x,32.6,7+rand()*2.7,5+rand()*1.5])
-for(let z of [24,12,0,-14,-26,-54,-72])crowns.push([28,z,7+rand()*2.8,5+rand()*1.5])
 const mango=reliableTexture(loader,'mango.webp');mango.colorSpace=T.SRGBColorSpace
 const sprite=document.createElement('canvas');sprite.width=sprite.height=256;g=sprite.getContext('2d')
 for(let j=0;j<310;j++){
@@ -169,7 +197,9 @@ treeAtlas('copas.webp',[
 const tmp=new T.Object3D(),topsMesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,crowns.length)
 const cells=new Map()
 crowns.forEach((c,i)=>{
- const [x,z]=c,kind=i>=crowns.length-13?(i+1)%6:Math.floor(Math.abs(sin(x*12.1+z*79.3)*12839))%6
+ const [x,z]=c
+ let kind=c[4]??Math.floor(Math.abs(sin(x*12.1+z*79.3)*12839))%6
+ if(kind===5&&cells.get(5)?.some(q=>Math.hypot(x-q[0],z-q[1])<24))kind=1
  const sp=trees[kind]
  c[2]*=sp.h;c[3]*=sp.w/1.46;c[4]=kind
  const key=kind
