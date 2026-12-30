@@ -22,9 +22,32 @@ assert.equal(c.impact({x:0,y:1.5,z:0},2.5),a)
 assert.equal(c.hits,1);assert.equal(voices.actor,a)
 step(4);assert.equal(voices.actor,b);assert.match(ui.textContent,/plata|platica/i)
 c.nearMiss({x:-1,z:0});assert.equal(voices.actor,b)
-step(4);assert.equal(voices.actor,a);assert.match(ui.textContent,/recógela|finca|todita/)
+const salt='¡Sí, cómpralos en sal y te lo mamas!'
+const money=/eso es plata/i.test(ui.textContent)
+step(4);assert.equal(voices.actor,a)
+if(money)assert.equal(ui.textContent,salt)
+else assert.match(ui.textContent,/recógela|finca|todita/)
 step(4);assert(!voices.speaking&&!a.partner&&!b.partner)
 wall(4);c.clear();c.impact({x:0,y:1.5,z:0},2.5);step(4);assert(!voices.speaking)
 wall(0);c.clear();c.impact({x:0,y:1.5,z:0},2.5);step(4);c.clear()
 assert(!a.partner&&!b.partner&&!voices.speaking)
 console.log('Near miss, turn-taking, obstacles and interruption OK')
+
+for(let track=0;track<4;track++){
+ a.long=Boolean(track&1);a.older=track<2
+ b.long=!a.long;b.older=!a.older
+ let heard=false,other=false
+ for(let n=0;n<8;n++){
+  c.clear()
+  c.impact({x:0,y:1.5,z:0},2.5)
+  step(6);assert.equal(voices.actor,b)
+  const trigger=/eso es plata/i.test(ui.textContent)
+  step(6);assert.equal(voices.actor,a)
+  assert.equal(ui.textContent===salt,trigger)
+  if(trigger)heard=true
+  else other=true
+  step(6);assert(!voices.speaking)
+ }
+ assert(heard&&other)
+}
+console.log('All four pedestrian groups answer the exact money cue and retain other responses')

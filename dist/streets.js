@@ -1,4 +1,4 @@
-function streets(){
+function streets(lamps=[]){
  const loader=new T.TextureLoader()
  let changed=true
  function asset(name){let m=reliableTexture(loader,name+'.webp',()=>changed=true);m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;return m}
@@ -41,6 +41,19 @@ function streets(){
   ctx.strokeStyle=border?'#c6bba7ae':w<=4||surface==='concrete'?'#b8afa2d9':/dirt|gravel|unpaved|ground/.test(surface)?'#ac906dda':'#777572d4'
   ctx.stroke()
  }
+ // The same light footprints are projected over the terrain and the Canvas fallback.
+ const wash=document.createElement('canvas')
+ wash.width=wash.height=1024
+ const pen=wash.getContext('2d')
+ pen.translate(512,512);pen.scale(.5,.5)
+ for(const {lx,lz,park} of lamps){
+  const r=park?9:15
+  const spot=pen.createRadialGradient(lx,lz,0,lx,lz,r)
+  spot.addColorStop(0,'#ffce54bc');spot.addColorStop(.32,'#ffbc3294')
+  spot.addColorStop(.68,'#ffad2038');spot.addColorStop(1,'#ff990000')
+  pen.fillStyle=spot;pen.fillRect(lx-r,lz-r,2*r,2*r)
+ }
+ let pools,bulbs,halos
  if(gpu){
   const texture=new T.CanvasTexture(overview)
   texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4
@@ -49,6 +62,26 @@ function streets(){
   geometry.computeVertexNormals()
   const layer=new T.Mesh(geometry,new T.MeshLambertMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
   layer.rotation.x=-pi/2;layer.position.y=.065;layer.renderOrder=-2;layer.receiveShadow=true;S.add(layer)
+  const field=new T.CanvasTexture(wash)
+  field.colorSpace=T.SRGBColorSpace
+  pools=new T.Mesh(geometry,new T.MeshBasicMaterial({map:field,transparent:true,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3}))
+  pools.rotation.x=-pi/2;pools.position.y=.19;pools.renderOrder=1;S.add(pools)
+  // Shared lenses and a single depth-tested halo pass for the whole town.
+  const temp=new T.Object3D(),points=[]
+  bulbs=new T.InstancedMesh(new T.SphereGeometry(.5,8,5),new T.MeshBasicMaterial({color:0xffdf69,toneMapped:false}),lamps.length)
+  lamps.forEach(({lx,lz,ly,dx,dz},i)=>{
+   temp.position.set(lx,ly,lz);temp.scale.set(.68,.19,.33)
+   temp.rotation.y=Math.atan2(dx,dz);temp.updateMatrix()
+   bulbs.setMatrixAt(i,temp.matrix);points.push(lx,ly-.06,lz)
+  })
+  const sprite=document.createElement('canvas');sprite.width=sprite.height=64
+  const g=sprite.getContext('2d'),glow=g.createRadialGradient(32,32,0,32,32,32)
+  for(const [r,c] of [[0,'#fffad9'],[.09,'#ffe572f0'],[.28,'#ffc12863'],[.62,'#ffae151e'],[1,'#ffad0000']])glow.addColorStop(r,c)
+  g.fillStyle=glow;g.fillRect(0,0,64,64)
+  const tex=new T.CanvasTexture(sprite);tex.colorSpace=T.SRGBColorSpace
+  halos=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points,3)),new T.PointsMaterial({size:9,map:tex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}))
+  halos.renderOrder=2;S.add(bulbs,halos)
+  bulbs.visible=halos.visible=pools.visible=false
  }
  let epoch=0,alpha=0
  function allocate(){
@@ -171,6 +204,13 @@ function streets(){
    const q=target.q||pool.find(s=>s.free)||allocate()
    q.free=false;paint(q,target.x,target.z);active.set(target.key,q)
   }
+  if(gpu){
+   const power=world.lighting
+   bulbs.visible=halos.visible=pools.visible=power>.005
+   bulbs.material.color.setRGB(1,.77,.18).multiplyScalar(.28+.95*power)
+   halos.material.opacity=power
+   pools.material.opacity=power*(.68+.18*world.rain)
+  }
   if(gpu)for(let q of active.values()){
    q.plane.visible=alpha>0;q.plane.material.opacity=alpha
    q.plane.material.roughness=.82-.68*world.rain
@@ -189,6 +229,10 @@ function streets(){
    const x=C.position.x-q.cx+half,z=C.position.z-q.cz+half
    q.canvas.style.maskImage='radial-gradient(circle at '+100*x/span+'% '+100*z/span+'%, black '+58*q.canvas.width/span+'px, transparent '+91*q.canvas.width/span+'px)'
    projectTile(q.canvas,q.cx,q.cz,half,4,alpha)
+  }
+  if(world.lighting>.005||wash.parentNode){
+   projectTile(wash,0,0,1024,5,world.lighting*.87)
+   wash.style.mixBlendMode='screen'
   }
   if(sky.image){
    back.style.backgroundImage='url('+sky.image.src+')';back.style.backgroundSize='auto 250%';back.style.backgroundPosition=(-yaw*innerHeight*.796)+'px '+(walking?'56%':'80%')
@@ -262,4 +306,25 @@ function utilities(){
  let wire=new T.BufferGeometry;wire.setAttribute('position',new T.Float32BufferAttribute(lines,3))
  S.add(new T.LineSegments(wire,new T.LineBasicMaterial({color:0x292726,transparent:true,opacity:.65})))
  return poles
+}
+
+// Brackets face the carriageway. Freestanding shorter poles flank plaza paths.
+function streetLamps(poles){
+ const fixtures=poles.slice()
+ for(const x of [-18,12])for(const z of [-24,-11,12,24]){
+  const q={pole:true,park:true,x,z,dx:0,dz:x<0?1:-1}
+  fixtures.push(q)
+  cyl(0x354343,x,2.47,z,.116,4.94,.116)
+  cyl(0x293435,x,.39,z,.255,.78,.255)
+  cyl(0xbf9149,x,.8,z,.264,.09,.264)
+ }
+ for(const q of fixtures){
+  const {x,z,dx,dz,park}=q,L=park?1.04:2.38,H=park?4.86:6.88
+  q.lx=x+dz*L;q.lz=z-dx*L;q.ly=riseAt(q.lx,q.lz)+H;q.height=H
+  const angle=Math.atan2(dx,dz)
+  box(0x555956,x+dz*L*.5,H+.16,z-dx*L*.5,L,.092,.092,null,0,angle)
+  box(0x353b3d,q.lx,H+.12,q.lz,.85,.18,.41,null,0,angle)
+  box(0xbeb79b,q.lx,H+.014,q.lz,.69,.086,.33,null,0,angle)
+ }
+ return fixtures
 }

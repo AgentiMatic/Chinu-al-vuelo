@@ -81,7 +81,7 @@ function render(){
   if(d>.45&&d<120&&u>-h*3/d&&u<w+h*3/d)visible.push([d,{vehicle:[c.x,c.z,c.a,c.b,'car',c.paint,c.stain]}])
  }
  for(let v of city.traffic){let [u,y,d]=project(v.x,v.z,1);if(d>.45&&d<86&&u>-h*2/d&&u<w+h*2/d&&y>-h/d&&y<h+h/d)visible.push([d,v])}
- for(let pole of poles){let [u,v,d]=project(pole.x,pole.z,4);if(d>.3&&d<112&&u>-500&&u<w+500)visible.push([d,pole])}
+ for(let pole of lamps){let [u,v,d]=project(pole.x,pole.z,4);if(d>.3&&d<112&&u>-500&&u<w+500)visible.push([d,pole])}
  for(let a of crowns){let [u,v,d]=project(a[0],a[1],a[2]);if(d>1&&d<215&&u>-h*7/d&&u<w+h*7/d&&v<h+h*9/d)visible.push([d,a])}
  for(let a of crowd.near){
  if(crowd.occluded(a))continue
@@ -95,7 +95,7 @@ function render(){
  if(!walking&&!crowd.cut){
  let range=Math.min(.39,.065+C.position.y*.0046)*h
  let fog=g.createLinearGradient(0,horizonLine,0,horizonLine+range)
- let tint=weather.dusk?'#f6baa1':'#d1e5f2'
+ let tint=world.night>.45?'#51658c':weather.dusk?'#f6baa1':'#d1e5f2'
  for(let [point,opacity] of [[0,'ff'],[.21,'ff'],[.43,'e6'],[.64,'78'],[.83,'27'],[1,'00']])fog.addColorStop(point,tint+opacity)
  g.fillStyle=fog;g.fillRect(0,horizonLine-.5,w,range+2)
  }
@@ -113,9 +113,23 @@ continue}
  g.beginPath();for(let [u,v] of pts)g.lineTo(u,v);g.strokeStyle=color;g.lineWidth=width;g.stroke()
  }
  let r=h/d
- stroke([project(x,z),project(x,z,8.5)],'#70685e',.2*r)
- stroke([project(x,z),project(x,z,1.4)],'#b9b1a5',.22*r)
- stroke([project(x-dz*.9,z+dx*.9,8),project(x+dz*.9,z-dx*.9,8)],'#473e36',.12*r)
+ const {lx,lz,height:H,park}=b
+ stroke([project(x,z),project(x,z,park?H+.16:8.5)],park?'#344143':'#70685e',(park?.12:.2)*r)
+ stroke([project(x,z),project(x,z,park?.78:1.4)],park?'#293435':'#b9b1a5',.24*r)
+ if(!park)stroke([project(x-dz*.9,z+dx*.9,8),project(x+dz*.9,z-dx*.9,8)],'#473e36',.12*r)
+ stroke([project(x,z,H+.16),project(lx,lz,H+.16)],'#4c5151',Math.max(1,.09*r))
+ const tip=(k,h)=>project(lx+k*dz,lz-k*dx,h)
+ stroke([tip(-.42,H+.12),tip(.42,H+.12)],'#393b3a',Math.max(1,.19*r))
+ const [u,v,depth]=tip(0,H),power=world.lighting
+ if(depth>.35&&power>.005){
+  g.save()
+  const radius=Math.min(145,Math.max(4,h*2.35/depth))
+  const halo=g.createRadialGradient(u,v,0,u,v,radius)
+  halo.addColorStop(0,'#ffef96');halo.addColorStop(.18,'#ffc22e99');halo.addColorStop(.56,'#ffbe2230');halo.addColorStop(1,'#ffb90000')
+  g.globalAlpha=power;g.fillStyle=halo;g.fillRect(u-radius,v-radius,2*radius,2*radius)
+  stroke([tip(-.33,H),tip(.33,H)],'#fff8b7',Math.max(2,.135*r))
+  g.restore()
+ }
  if(prev)for(let t of [-.73,0,.73]){
  let q=prev
  stroke(Array.from({length:10},(_,i)=>{let k=i/9;return project((x-dz*t)*(1-k)+(q.x-q.dz*t)*k,(z+dx*t)*(1-k)+(q.z+q.dx*t)*k,8.23-2.7*k*(1-k))}),'#292928b3',Math.max(.65,.023*r))
@@ -188,21 +202,13 @@ continue}
  }
  }
  let horizonLine=h*(.5+Math.tan(Math.asin(C.getWorldDirection(new T.Vector3()).y))*.94)
- if(weather.dusk){let warmth=g.createLinearGradient(0,horizonLine-h*.48,0,horizonLine+h*.1)
+ if(weather.dusk&&world.night<.5){let warmth=g.createLinearGradient(0,horizonLine-h*.48,0,horizonLine+h*.1)
  warmth.addColorStop(0,'#56243800');warmth.addColorStop(1,'#56243855')
  g.fillStyle=warmth;g.fillRect(0,0,w,h)}
 
  if(crowd.cut)for(let [depth,person] of visible)if(person.ped&&depth<=5)crowd.paint(person,g,project,h)
  for(let m of [...spots,...drops]){
  let q=m.position,[u,v,d]=project(q.x,q.z,q.y);if(d<.5)continue;g.fillStyle='white';g.beginPath();g.arc(u,v,h*.28*(m.size||1)/d,0,7);g.fill()}
- if(world.night>.05)for(let pole of poles){
-  if(Math.abs(pole.x-p.x)>70||Math.abs(pole.z-p.z)>70)continue
-  let [x,y,depth]=project(pole.x,pole.z,7.5)
-  if(depth<1||depth>90)continue
-  let light=g.createRadialGradient(x,y,0,x,y,Math.min(130,h*2.7/depth))
-  light.addColorStop(0,'#fffad9');light.addColorStop(.15,'#ffc356b0');light.addColorStop(1,'#ffad3600')
-  g.globalAlpha=world.night;g.fillStyle=light;g.fillRect(x-140,y-140,280,280);g.globalAlpha=1
- }
  play.plus.props.paint(g,project,h)
  if(!bird.visible&&!walking)return
  if(walking&&firstPerson){

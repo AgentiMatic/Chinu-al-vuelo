@@ -177,33 +177,53 @@ function sabana(){
  }
  const fauna=wildlife(),actors=[],hemi=S.children.find(m=>m.isHemisphereLight)
  const presets=['Automático','Día','Atardecer','Noche','Aguacero']
+ let lighting=0
  const glow=[]
  if(R.isWebGLRenderer){
   for(let i=0;i<3;i++){
-   const light=new T.PointLight(0xffcc79,0,18,1.7)
+   const light=new T.PointLight(0xffc344,0,20,1.65)
    S.add(light);glow.push(light)
   }
  }
- let lamps=[],lampTime=-1
+ let lampTime=-1
  function climate(dt){
   let state=play.plus.mode==='night'?3:mode|| (phase<.38?1:phase<.54?2:phase<.79?3:phase<.92?4:1)
   if(weather.dusk!==(state===2||state===3))weather.shift()
   night+=(+(state===3)-night)*dt*.65;rain+=(+(state===4)-rain)*dt
   wind=(.16+rain*2.6)*sin(clock*.57)
   sun.intensity=(weather.dusk?1.19:1.55)*(1-night*.89-rain*.68)
-  hemi.intensity=(weather.dusk?.86:1.57)*(1-night*.45-rain*.3)
+  hemi.intensity=(weather.dusk?1.12:1.57)*(1-night*.21-rain*.3)
+  lighting+=((state===3?1:state===2?.57:0)-lighting)*(1-Math.exp(-2.1*dt))
   if(glow.length){
-   if(lampTime<t||lampTime>t+.26){
-    lampTime=t+.25
-    lamps=night>.05?poles.filter(q=>Math.abs(q.x-p.x)<65&&Math.abs(q.z-p.z)<65).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)):[]
+   if(lighting>.005&&(lampTime<t||lampTime>t+.2)){
+    lampTime=t+.18
+    const near=[]
+    for(const q of lamps){
+     const d=(q.lx-C.position.x)**2+(q.lz-C.position.z)**2
+     if(d<42*42){q.cost=d;near.push(q)}
+    }
+    near.sort((a,b)=>a.cost-b.cost)
+    const wanted=near.slice(0,glow.length)
+    // Keep existing assignments as their distance order changes.
+    const spare=wanted.filter(q=>!glow.some(l=>l.targetLamp===q))
+    for(const l of glow)if(!wanted.includes(l.targetLamp))l.targetLamp=spare.pop()
    }
-   glow.forEach((lamp,i)=>{
-    const q=lamps[i];lamp.intensity=q&&quality?night*36:0
-    if(q)lamp.position.set(q.x,riseAt(q.x,q.z)+6.8,q.z)
-   })
+   for(const l of glow){
+    const q=l.targetLamp
+    if(l.currentLamp!==q){
+     l.intensity*=Math.exp(-21*dt)
+     if(l.intensity>.65)continue
+     l.currentLamp=q
+     if(q)l.position.set(q.lx,q.ly-.29,q.lz)
+    }
+    const fade=q?Math.max(0,Math.min(1,(38-Math.sqrt(q.cost))/15)):0
+    const power=q?lighting*fade*(q.park?31:73):0
+    l.intensity+=(power-l.intensity)*(1-Math.exp(-9*dt))
+    if(lighting<.005)l.intensity=0
+   }
   }
   const shade=$('skyShade')
-  shade.style.opacity=Math.min(.68,.55*night+.26*rain)
+  shade.style.opacity=.31*night+.23*rain
   $('rain').hidden=rain<.12
   const label=['','☀ Día','◒ Tarde','☾ Noche','☂ Lluvia'][state]
   if($('day').textContent!==label)$('day').textContent=label
@@ -347,6 +367,6 @@ function sabana(){
   return {x:p.x+(speed*.72*sin(yaw)+wind)*seconds,z:p.z-speed*.72*cos(yaw)*seconds,seconds}
  }
  return {eat(){food=Math.min(100,food+20)},get rain(){return rain},aim,tick,hud,map,soft,paint,reset,hit,strike,tumble,view,trouble,startReplay,replayFrame,settings,change,detail,
- get replay(){return replay},get hasClip(){return clip.length>1&&!fall},get fall(){return fall},get stars(){return Math.ceil(heat/4)},get night(){return night},get wind(){return wind},
+ get replay(){return replay},get hasClip(){return clip.length>1&&!fall},get fall(){return fall},get stars(){return Math.ceil(heat/4)},get lighting(){return lighting},get night(){return night},get wind(){return wind},
  get power(){return (.55+.45*Math.min(1,energy/24))*(.78+.22*Math.min(1,food/15))},get quality(){return quality},get items(){return items}}
 }

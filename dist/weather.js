@@ -7,13 +7,14 @@ function atmosphere(){
   let texture=new T.CanvasTexture(image);texture.colorSpace=T.SRGBColorSpace;texture.wrapS=T.RepeatWrapping
   return {image,texture}
  })
- const uniforms={first:{value:null},second:{value:null},fade:{value:1},horizon:{value:S.fog.color}}
+ const uniforms={dark:{value:0},first:{value:null},second:{value:null},fade:{value:1},horizon:{value:S.fog.color}}
  let sky=new T.Mesh(new T.SphereGeometry(580,40,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms,
  vertexShader:`varying vec3 ray;
  void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`uniform sampler2D first,second;uniform float fade;uniform vec3 horizon;varying vec3 ray;
+ fragmentShader:`uniform sampler2D first,second;uniform float fade,dark;uniform vec3 horizon;varying vec3 ray;
  void main(){vec3 d=normalize(ray);vec2 st=vec2(.5+atan(d.x,-d.z)/6.2831853,asin(clamp(d.y,0.,1.))*.63661977);
  vec3 rgb=mix(texture2D(first,st).rgb,texture2D(second,st).rgb,fade);
+ rgb=mix(rgb,vec3(.009,.021,.067)+rgb*vec3(.025,.052,.105),dark);
  gl_FragColor=vec4(mix(horizon,rgb,smoothstep(-.015,.054,d.y)),1.);
  #include <colorspace_fragment>
  }`}))
@@ -41,7 +42,10 @@ function atmosphere(){
  }
  $('day').onclick=()=>{dusk=!dusk;lighting()}
  lighting()
+ const midnight=new T.Color(0x506487)
  function update(){
+  uniforms.dark.value=world.night
+  S.fog.color.set(dusk?0xf7b798:0xd1e5f2).lerp(midnight,world.night)
   let now=performance.now()/1000
   if(!pending&&now>=deadline&&!document.hidden){
    pending=true;submitted=now
@@ -64,7 +68,13 @@ function atmosphere(){
   }
   let fog=g.createLinearGradient(0,line-.082*h,0,line)
   fog.addColorStop(0,dusk?'#f6baa100':'#d1e5f200');fog.addColorStop(1,dusk?'#f6baa1':'#d1e5f2')
-  g.fillStyle=fog;g.fillRect(0,line-.082*h,w,.082*h+3);g.restore()
+  g.fillStyle=fog;g.fillRect(0,line-.082*h,w,.082*h+3)
+  if(world.night>.005){
+   const dark=g.createLinearGradient(0,line-h*.65,0,line)
+   dark.addColorStop(0,'#081431');dark.addColorStop(1,'#263f68')
+   g.globalAlpha=world.night*.88;g.fillStyle=dark;g.fillRect(0,0,w,end)
+  }
+  g.restore()
  }
  return {update,paint,shift(){dusk=!dusk;lighting()},get dusk(){return dusk}}
 }
