@@ -3,6 +3,50 @@
 function wildlife(){
  const animals=[],batches=[],arc=$('hawkArc'),label=$('hawkLabel')
  let next=30,until=0,serial=0,hunter,heading=0
+ const cues=[],live=new Set(),lastCall=new Map()
+ let audible=false
+ function silence(){
+  for(const node of live)node.stop()
+  live.clear()
+ }
+ function sound(on){
+  audible=on
+  if(!on){silence();return}
+  const ctx=voices.context
+  if(!ctx)return
+  for(let i=0;i<2;i++){
+   if(cues[i])continue
+   cues[i]=fetch('animal'+i+'.mp3').then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>cues[i]=null)
+  }
+  // Three broadband wing strokes with a short trailing rush of air.
+  if(!cues[2]){
+   const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.floor(rate*1.05),rate),samples=b.getChannelData(0)
+   let low=0,high=0
+   for(let i=0;i<samples.length;i++){
+    const time=i/rate,phase=(time%.35)/.35,noise=Math.random()*2-1
+    low+=(noise-low)*.13;high+=(low-high)*.035
+    samples[i]=(low-high)*1.8*sin(pi*phase)**3*(.5+time*.45)
+   }
+   cues[2]=Promise.resolve(b)
+  }
+ }
+ async function call(a,index){
+  if(!audible||!cues[index]||walking||world.replay||play.menu||!play.playing)return
+  const ctx=voices.context,now=ctx.currentTime
+  if(ctx.state!=='running'||now-(lastCall.get(index)??-10)<(index===2?1.8:2.6))return
+  lastCall.set(index,now)
+  const buffer=await cues[index]
+  if(!buffer||!audible||ctx.state!=='running'||ctx.currentTime-now>.35||lastCall.get(index)!==now)return
+  const dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz),dir=C.getWorldDirection(new T.Vector3())
+  const node=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
+  node.buffer=buffer
+  gain.gain.value=(index===2?.86:.52)/(1+d/(index===2?40:12))
+  node.connect(gain)
+  if(pan){pan.pan.value=.85*sin(Math.atan2(dx,-dz)-Math.atan2(dir.x,-dir.z));gain.connect(pan)}
+  ;(pan||gain).connect(ctx.destination)
+  node.onended=()=>{live.delete(node);node.disconnect();gain.disconnect();pan?.disconnect()}
+  live.add(node);node.start()
+ }
  function surface(type){
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
   canvas.width=canvas.height=512
@@ -105,6 +149,8 @@ function wildlife(){
    const run=travel>dt*2,amount=Math.min(1,travel/Math.max(dt*.8,.001))
    a.phase+=travel*(run?4.9:cat?10:7.3)
    const phase=a.phase
+   const u=a.jump?a.jump.time/a.jump.apex:0,stretch=sin(pi*u/2)
+   body.rotation.x=stretch*(u-1)*1.4
    body.position.y=.014*amount*sin(phase*2)+.005*cos(now*3+a.id)
    head.rotation.x=.08*amount*sin(phase*2)+(a.wait>0?.32:0)
    head.rotation.y=.16*sin(now*2+a.id)
@@ -113,17 +159,19 @@ function wildlife(){
     const lift=Math.max(0,cos(f))*amount
     hip.rotation.x=-sin(f)*amount*(run?.81:.48)-j*lift*.33
     knee.rotation.x=j*lift*.72
+    if(a.jump){hip.rotation.x=-j*stretch*1.32;knee.rotation.x=j*stretch*.32}
     paw.rotation.x=-hip.rotation.x-knee.rotation.x
    }
    tail.forEach((joint,i)=>{
-    joint.rotation.x=i?(cat?.09:-.09):cat?.97:.44
+    joint.rotation.x=(1-stretch)*(i?(cat?.09:-.09):cat?.97:.44)
     joint.rotation.y=(cat?.094:.19)*sin(now*(cat?3:7)-i*.4+a.id)
    })
   }
  }
  function reset(){
+  silence();lastCall.clear()
   next=30;until=serial=0;arc.hidden=label.hidden=true
-  for(const a of animals){a.route=null;a.retry=0;a.wait=0;a.phase=a.id;a.active=a.root.visible=false}
+  for(const a of animals){a.jump=null;a.ready=0;a.chasing=false;a.route=null;a.retry=0;a.wait=0;a.phase=a.id;a.active=a.root.visible=false}
   for(const b of batches)b.count=0
  }
  function assign(a){
@@ -142,11 +190,36 @@ function wildlife(){
  function patrol(a,dt,now){
   let d=Math.hypot(a.x-p.x,a.z-p.z)
   if(!a.route||d>78){
-   a.route=null
+   a.jump=null;a.chasing=false;a.route=null
    if(now<(a.retry||0)||!assign(a)){if(now>=(a.retry||0))a.retry=now+1;return false}
    d=Math.hypot(a.x-p.x,a.z-p.z)
   }
   const r=a.route,cat=a.kind==='Gato',chase=!walking&&p.y<3.6&&d<(cat?6:12)
+  if(chase&&!a.chasing)call(a,cat?1:0)
+  a.chasing=chase
+  // Lock the landing line at launch. Climbing or turning can dodge the paws.
+  if(cat&&!a.jump&&chase&&now>=a.ready&&p.y>.82&&p.y<=2.5&&d<2.8&&ground(p.x,p.z)<.48){
+   const height=Math.max(.32,p.y-.62),apex=Math.sqrt(2*height/9.81)
+   const velocity=typeof speed==='number'?speed:0
+   const dx=p.x-a.x+sin(yaw)*velocity*apex,dz=p.z-a.z-cos(yaw)*velocity*apex
+   const scale=Math.min(1,6*apex/Math.max(.001,Math.hypot(dx,dz)))
+   a.jump={time:0,apex,height,vx:dx*scale/apex,vz:dz*scale/apex}
+   a.angle=Math.atan2(dx,dz);a.wait=0
+   call(a,1)
+  }
+  if(a.jump){
+   const j=a.jump
+   j.time=Math.min(j.time+dt,2*j.apex)
+   const u=j.time/j.apex,X=a.x+j.vx*dt,Z=a.z+j.vz*dt
+   if(ground(X,Z)>.48)j.vx=j.vz=0
+   else {a.x=X;a.z=Z}
+   a.y=.13+j.height*u*(2-u)
+   a.pose(now,0,dt)
+   const caught=!walking&&!j.hit&&p.y<=2.5&&Math.abs(p.y-a.y-.49)<.48&&Math.hypot(p.x-a.x,p.z-a.z)<.93
+   if(caught)j.hit=true
+   if(u>=2){a.jump=null;a.ready=now+3}
+   return caught
+  }
   if(chase)a.wait=0
   else a.wait=Math.max(0,a.wait-dt)
   let x=chase?p.x:a.sign>0?r.X:r.x,z=chase?p.z:a.sign>0?r.Z:r.z
@@ -164,14 +237,16 @@ function wildlife(){
   if(now+1e-7>=next){
    next=(Math.floor((now+1e-7)/30)+1)*30;until=next-20
    const theta=yaw+2.4+serial++*2.39996
-   hunter.leaving=false;hunter.x=p.x+sin(theta)*46;hunter.z=p.z-cos(theta)*46
+   hunter.swoop=false;hunter.leaving=false;hunter.x=p.x+sin(theta)*46;hunter.z=p.z-cos(theta)*46
    hunter.y=Math.max(ground(hunter.x,hunter.z)+3,p.y+9)
+   call(hunter,2)
   }
   return now<until
  }
  function warning(){
   if(!hunter.active||hunter.leaving||walking||!play.playing||play.menu||world.replay){arc.hidden=label.hidden=true;return}
   const dx=hunter.x-p.x,dz=hunter.z-p.z,d=Math.hypot(dx,dz)
+  if(d<12&&!hunter.swoop){hunter.swoop=true;call(hunter,2)}
   if(d>.3){
    const dir=C.getWorldDirection(new T.Vector3())
    heading=Math.atan2(dx,-dz)-Math.atan2(dir.x,-dir.z)
@@ -193,5 +268,5 @@ function wildlife(){
   }
   for(const b of batches){b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true}
  }
- return {rig,reset,patrol,approach,warning,sync}
+ return {sound,rig,reset,patrol,approach,warning,sync}
 }

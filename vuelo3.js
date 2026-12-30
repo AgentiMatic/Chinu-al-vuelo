@@ -109,7 +109,7 @@ function temporada(save,write){
  const loop=(name,vol)=>{if(typeof Audio==='undefined')return;let m=new Audio(name+'.mp3');m.loop=true;m.volume=vol;weatherAudio.push(m)}
  loop('plaza',.19);loop('sabana',.1)
  const parade=desfile(save,weatherAudio)
- function sound(on){parade.sound(on);for(let a of weatherAudio)if(on&&save.music!==false)a.play().catch(()=>{});else a.pause()}
+ function sound(on){parade.sound(on);world.animalSound?.(on&&save.music!==false);for(let a of weatherAudio)if(on&&save.music!==false)a.play().catch(()=>{});else a.pause()}
  const props=barrio(save,net)
  const panel=$('status3')
  function reset(kind=''){

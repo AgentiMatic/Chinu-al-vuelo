@@ -366,7 +366,7 @@ function sabana(){
   const seconds=Math.sqrt(Math.max(0,2*(p.y-.42-height)/31))
   return {x:p.x+(speed*.72*sin(yaw)+wind)*seconds,z:p.z-speed*.72*cos(yaw)*seconds,seconds}
  }
- return {eat(){food=Math.min(100,food+20)},get rain(){return rain},aim,tick,hud,map,soft,paint,reset,hit,strike,tumble,view,trouble,startReplay,replayFrame,settings,change,detail,
+ return {animalSound:fauna.sound,eat(){food=Math.min(100,food+20)},get rain(){return rain},aim,tick,hud,map,soft,paint,reset,hit,strike,tumble,view,trouble,startReplay,replayFrame,settings,change,detail,
  get replay(){return replay},get hasClip(){return clip.length>1&&!fall},get fall(){return fall},get stars(){return Math.ceil(heat/4)},get lighting(){return lighting},get night(){return night},get wind(){return wind},
  get power(){return (.55+.45*Math.min(1,energy/24))*(.78+.22*Math.min(1,food/15))},get quality(){return quality},get items(){return items}}
 }
