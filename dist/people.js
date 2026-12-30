@@ -85,7 +85,9 @@ function pedestrians(){
   let m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.85}),capacity)
   m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);S.add(m);return m
  }
+ const candles=gpu?candleRig():null
  const partsGPU=gpu?[batch(new T.SphereGeometry(.5,10,7),11520),batch(new T.CylinderGeometry(.5,.5,1,20),4096),batch(new T.CylinderGeometry(.5,.43,1,12),2048)]:[]
+ if(candles)for(const m of partsGPU)candles.illuminate(m.material)
  function spawn(x,z,X,Z,progress=random(),wait=0){
   let len=Math.hypot(X-x,Z-z)
   if(len<3)return
@@ -400,6 +402,7 @@ function pedestrians(){
    if(a.duck>.18&&(!a.fiesta||a.row<6)){
     elbow=pt(s*.36,1.49,.18);hand=pt(s*.14,1.84,.07)
    }
+   if(a.role==='falda'&&s===-1)[elbow,hand]=festHands(a,s,pt)
    if(a.product&&(s<0||!angry)){
     elbow=pt(.32*s,1.04,.08);hand=pt(.29*s,1.01,.37)
    }
@@ -458,6 +461,7 @@ function pedestrians(){
  const viewCone=gpu&&new T.Frustum(),clipMatrix=gpu&&new T.Matrix4(),bounds=gpu&&new T.Sphere(new T.Vector3(),2.5),tintCache=new Map()
  function render(){
   if(!gpu)return
+  candles.clear()
   for(const mesh of partsGPU)mesh.count=0
   const add=(a,b,w,c,d,rot,kind=0)=>{
    let mesh=partsGPU[kind]
@@ -497,6 +501,7 @@ function pedestrians(){
     parts.push({A,B,z:z-w*.28,wide,c,rx,ry})
    }else parts.push({A,B,z,wide,c,kind})
   })
+  if(a.firelight>.01)candleGlow(g,project,H,a,true)
   if(a.role==='falda')canvasSkirt(a,project,parts)
   parts.sort((x,y)=>y.z-x.z)
   g.save()
@@ -536,9 +541,10 @@ function pedestrians(){
    if(wide>5){let grad=g.createLinearGradient(0,-r,0,r);grad.addColorStop(0,'#18142355');grad.addColorStop(.65,'#18142300');grad.addColorStop(1,'#18142330');g.fillStyle=grad;g.fill()}
    g.restore()
   }
+  if(a.firelight>.01)candleGlow(g,project,H,a,false)
   g.restore()
  }
- return {occluded,update,nearMiss,impact,clear,camera,toggle,paint,render,near,all,get aim(){return aim},get cut(){return cut},get hits(){return hits}}
+ return {candles,occluded,update,nearMiss,impact,clear,camera,toggle,paint,render,near,all,get aim(){return aim},get cut(){return cut},get hits(){return hits}}
 }
 
 // Draw the same apron, sling and produce in either renderer.

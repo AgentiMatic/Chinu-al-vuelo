@@ -50,7 +50,7 @@ function desfile(save,ambience){
  }
  function end(){
   stop();active=null;people.length=0;showcase=false
-  if(skirts)skirts.hide()
+  if(skirts){skirts.hide();crowd.candles.clear()}
  }
  function reset(preview=false){end();clock=0;next=preview?0:interval();showcase=preview}
  function begin(){
@@ -195,6 +195,7 @@ function polleras(){
  geometry.setAttribute('position',xyz.setUsage(T.DynamicDrawUsage));geometry.setAttribute('color',tint)
  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices)
  const mat=new T.MeshLambertMaterial({side:T.DoubleSide,map:tex,vertexColors:true})
+ crowd.candles.illuminate(mat)
  const mesh=new T.Mesh(geometry,mat);mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;S.add(mesh)
  let last=-1,first
  function update(people,visible,time){
@@ -241,6 +242,9 @@ function comparsa(a,pt,part,cloth,disc,close){
   }
   // Little bundle of lit candles held forward.
   const H=1.4+.105*sin(k)
+  a.flame=pt(-.36,H+.153+.012*sin(k*7),.366)
+  a.firelight=world.night*(.87+.078*sin(t*13+a.id)+.05*sin(t*21.7+a.row*3))
+  crowd.candles?.set(a.row,a.flame,a.firelight)
   disc(-.36,H,.365,.184,.18,.06,'#ffeed1')
   for(let i=-1;i<=1;i++){
    const x=-.36+.043*i
@@ -304,4 +308,72 @@ function canvasSkirt(a,project,parts){
   }
   prev=ring
  }
+}
+
+// Only the crowd and polleras need the six moving sources. Keep the renderer's
+// scene-wide light count fixed, even when a procession enters or leaves view.
+function candleRig(){
+ const sources=Array.from({length:6},()=>new T.Vector4(0,0,0,0))
+ const enabled={value:false}
+ function illuminate(material){
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.candleOn=enabled
+   shader.uniforms.candleSources={value:sources}
+   shader.vertexShader='uniform bool candleOn; uniform vec4 candleSources[6]; varying float candleLux;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    candleLux=0.;
+    if(candleOn){
+     for(int i=0;i<6;i++){
+      vec4 src=candleSources[i];
+      vec3 delta=mvPosition.xyz-(viewMatrix*vec4(src.xyz,1.)).xyz;
+      float r2=dot(delta,delta);
+      candleLux+=src.w*max(0.,1.-r2*.52)/(.105+r2);
+     }
+    }`)
+   shader.fragmentShader='varying float candleLux;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    totalEmissiveRadiance+=vec3(1.,.47,.065)*candleLux*(.072+.19*diffuseColor.rgb);`)
+  }
+ }
+ const tex=document.createElement('canvas');tex.width=tex.height=96
+ const c=tex.getContext('2d'),f=c.createRadialGradient(48,48,0,48,48,48)
+ for(const [r,v] of [[0,'#fffbdc'],[.07,'#ffe580f8'],[.22,'#ffb52c8a'],[.52,'#ff8e112d'],[1,'#ff850000']])f.addColorStop(r,v)
+ c.fillStyle=f;c.fillRect(0,0,96,96)
+ const map=new T.CanvasTexture(tex);map.colorSpace=T.SRGBColorSpace
+ const opts={map,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}
+ const plane=new T.PlaneGeometry()
+ const lights=sources.map(()=>{
+  const halo=new T.Sprite(new T.SpriteMaterial(opts)),pool=new T.Mesh(plane,new T.MeshBasicMaterial(opts))
+  halo.renderOrder=4;pool.renderOrder=3;pool.rotation.x=-pi/2;pool.scale.set(2.65,2.65,1)
+  halo.visible=pool.visible=false;S.add(halo,pool)
+  return {halo,pool}
+ })
+ function clear(){
+  enabled.value=false
+  for(let i=0;i<6;i++){sources[i].w=0;lights[i].halo.visible=lights[i].pool.visible=false}
+ }
+ function set(row,[x,y,z],power){
+  if(power<.01)return
+  enabled.value=true
+  sources[row].set(x,y,z,power)
+  const {halo,pool}=lights[row]
+  halo.visible=pool.visible=true
+  halo.position.set(x,y,z);halo.scale.setScalar(1.08+.27*power)
+  halo.material.opacity=power
+  pool.position.set(x,riseAt(x,z)+.14,z)
+  pool.material.opacity=.39*power
+ }
+ return {illuminate,clear,set,sources}
+}
+function candleGlow(g,project,H,a,floor){
+ const [x,y,z]=a.flame
+ const [u,v,d]=project(x,z,floor?.14:y)
+ if(d<.35)return
+ const size=Math.min(H*.7,H*(floor?1.19:.65)/d)
+ g.save();g.translate(u,v)
+ if(floor)g.scale(1,Math.min(1,Math.max(.11,C.position.y/d)))
+ g.globalCompositeOperation='lighter';g.globalAlpha=a.firelight*(floor?.37:.85)
+ const f=g.createRadialGradient(0,0,0,0,0,size)
+ f.addColorStop(0,'#fff6b9');f.addColorStop(.11,'#ffc641cd');f.addColorStop(.41,'#ff8b1a56');f.addColorStop(1,'#ff930000')
+ g.fillStyle=f;g.fillRect(-size,-size,size*2,size*2);g.restore()
 }
