@@ -53,12 +53,14 @@ function cinema(){
   if(d<102.){
    float ao=0.;vec3 bounce=vec3(0.);
    for(int i=0;i<8;i++){
-    float k=float(i)+.5;
+    if(i>=4&&quality<.5)break;
+    float k=(float(i)+.5)*(quality<.5?2.:1.);
     vec2 delta=vec2(cos(k*2.4),sin(k*2.4))*pixel*k*clamp(16./d,1.,5.);
     vec3 v=pointAt(st+delta)-pos;
     float w=max(0.,dot(n,v)/max(.001,length(v))-.09)*(1.-smoothstep(.04,1.5,length(v)));
     ao+=w;bounce+=texture2D(img,st+delta).rgb*w;
    }
+   if(quality<.5){ao*=2.;bounce*=2.;}
    col*=1.-.094*ao;
    col+=min(bounce,vec3(3.))*.024;
    if(quality>.5 && d<24. && dot(n,normalize(-pos))<.5){
@@ -89,6 +91,7 @@ function cinema(){
   #include <colorspace_fragment>
  }`})
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),effects);screen.add(quad)
+ let shadowTime=-Infinity,shadowX=0,shadowZ=0
  let last=new T.Matrix4(),frame=0,dim=new T.Vector2()
  const jitter=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]]
  return ()=>{
@@ -100,6 +103,12 @@ function cinema(){
   sun.target.position.set(Math.round(p.x),Math.round(riseAt(p.x,p.z)),Math.round(p.z))
   sun.position.set(sin(az)*Math.sqrt(1-h*h),h,-cos(az)*Math.sqrt(1-h*h)).multiplyScalar(138).add(sun.target.position)
   city.update();localScan.update()
+  const light=world.quality===1&&(mobile||Math.abs(speed)>8||qualityScale<1)
+  uniforms.quality.value=light?0:1
+  R.shadowMap.autoUpdate=!light
+  if(light&&(t<shadowTime||t-shadowTime>=1/32||Math.abs(p.x-shadowX)+Math.abs(p.z-shadowZ)>2)){
+   R.shadowMap.needsUpdate=true;shadowTime=t;shadowX=p.x;shadowZ=p.z
+  }
   if(!enabled||world.quality===0)R.render(S,C)
   else{
    R.getDrawingBufferSize(dim)

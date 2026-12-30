@@ -68,7 +68,7 @@ function paloma(){
  smooth(foot,0xb66660,0,0,.056,.036,.037,.146)
  legs.push({s,foot,thigh,shank,joint})
  }
- let cycle=0,weight=0,reach=0
+ let cycle=0,weight=0,reach=0,settle=0,previous=false
  const axis=new T.Vector3(0,1,0),delta=new T.Vector3(),hip=new T.Vector3()
  function bone(m,a,b){
   delta.subVectors(b,a)
@@ -78,6 +78,8 @@ function paloma(){
  }
  function pose(phase,land,glide,turn,distance=0,dt=0){
   // One phase per full stride. The weight-bearing foot moves back as the body advances.
+  if(land!==previous){settle=dt?.28:0;previous=land}
+  settle=Math.max(0,settle-dt)
   const pace=dt>0?Math.abs(distance)/dt:0
   const stride=.79+Math.min(.51,pace*.14)
   if(!land||!dt){cycle=weight=reach=0}
@@ -109,6 +111,8 @@ function paloma(){
    bone(thigh,hip,knee);bone(shank,knee,end)
   }
   bird.userData.stride=land?(weight>.03?Math.floor(cycle*20):20):-1
+  head.rotation.z=0
+  if(settle&&land)body.position.y-=.077*sin(pi*settle/.28)
   folded.visible=land
   for(const wing of wings)wing.visible=!land
   let lift=land?-.98:glide?.14+.068*sin(phase):.18+.59*sin(phase)
@@ -117,6 +121,8 @@ function paloma(){
   head.rotation.y=-turn*.46+.11*sin(t*1.85);head.rotation.x=land?-.05+.075*bounce:.09
   tail.rotation.x=land?-.395+.055*bounce:-.07+.06*sin(phase)
   tail.rotation.y=-.084*sway;tail.scale.x=1+Math.abs(turn)*.48
+  if(!land&&settle)for(let [i,w] of wings.entries())w.rotation.z+=(i?1:-1)*.46*sin(pi*settle/.28)
+  if(dt)play.plus.motion(head,body,tail,land)
  }
  return {bird,pose}
 }

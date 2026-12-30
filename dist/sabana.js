@@ -184,24 +184,29 @@ function sabana(){
    S.add(light);glow.push(light)
   }
  }
+ let lamps=[],lampTime=-1
  function climate(dt){
-  let state=mode|| (phase<.38?1:phase<.54?2:phase<.79?3:phase<.92?4:1)
+  let state=play.plus.mode==='night'?3:mode|| (phase<.38?1:phase<.54?2:phase<.79?3:phase<.92?4:1)
   if(weather.dusk!==(state===2||state===3))weather.shift()
   night+=(+(state===3)-night)*dt*.65;rain+=(+(state===4)-rain)*dt
   wind=(.16+rain*2.6)*sin(clock*.57)
   sun.intensity=(weather.dusk?1.19:1.55)*(1-night*.89-rain*.68)
   hemi.intensity=(weather.dusk?.86:1.57)*(1-night*.45-rain*.3)
   if(glow.length){
-   const close=night>.05?poles.filter(q=>Math.abs(q.x-p.x)<65&&Math.abs(q.z-p.z)<65).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)):[]
+   if(lampTime<t||lampTime>t+.26){
+    lampTime=t+.25
+    lamps=night>.05?poles.filter(q=>Math.abs(q.x-p.x)<65&&Math.abs(q.z-p.z)<65).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)):[]
+   }
    glow.forEach((lamp,i)=>{
-    const q=close[i];lamp.intensity=q&&quality?night*36:0
+    const q=lamps[i];lamp.intensity=q&&quality?night*36:0
     if(q)lamp.position.set(q.x,riseAt(q.x,q.z)+6.8,q.z)
    })
   }
   const shade=$('skyShade')
   shade.style.opacity=Math.min(.68,.55*night+.26*rain)
   $('rain').hidden=rain<.12
-  $('day').textContent=['','☀ Día','◒ Tarde','☾ Noche','☂ Lluvia'][state]
+  const label=['','☀ Día','◒ Tarde','☾ Noche','☂ Lluvia'][state]
+  if($('day').textContent!==label)$('day').textContent=label
  }
  function change(){
   mode=(mode+1)%5;note('Clima · '+presets[mode]);persist()
@@ -341,7 +346,7 @@ function sabana(){
   const seconds=Math.sqrt(Math.max(0,2*(p.y-.42-height)/31))
   return {x:p.x+(speed*.72*sin(yaw)+wind)*seconds,z:p.z-speed*.72*cos(yaw)*seconds,seconds}
  }
- return {aim,tick,hud,map,soft,paint,reset,hit,strike,tumble,view,trouble,startReplay,replayFrame,settings,change,detail,
+ return {eat(){food=Math.min(100,food+20)},get rain(){return rain},aim,tick,hud,map,soft,paint,reset,hit,strike,tumble,view,trouble,startReplay,replayFrame,settings,change,detail,
  get replay(){return replay},get hasClip(){return clip.length>1&&!fall},get fall(){return fall},get stars(){return Math.ceil(heat/4)},get night(){return night},get wind(){return wind},
  get power(){return (.55+.45*Math.min(1,energy/24))*(.78+.22*Math.min(1,food/15))},get quality(){return quality},get items(){return items}}
 }

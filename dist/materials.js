@@ -29,9 +29,11 @@ function buildRoof(b,angle,triangles){
   }
  }
 }
+const surfaceMaps=new Map()
 function surfaceMaterial(map,isRoof,extras){
  let data=(isRoof?['corrugated_iron_02','clay_roof_tiles_02']:['asphalt_02','concrete_pavement']).map(name=>{
- let m=new T.TextureLoader().load(name+'_pbr.webp');m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=4;return m})
+ if(surfaceMaps.has(name))return surfaceMaps.get(name)
+ let m=new T.TextureLoader().load(name+'_pbr.webp');surfaceMaps.set(name,m);m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=4;return m})
  let mat=new T.MeshStandardMaterial({map,roughness:.82,metalness:0,side:isRoof?T.DoubleSide:T.FrontSide,transparent:!isRoof,depthWrite:isRoof})
  mat.userData.inputs=extras
  mat.customProgramCacheKey=()=>isRoof?'tiledRoof':'roadPaving'
@@ -49,6 +51,7 @@ function surfaceMaterial(map,isRoof,extras){
    diffuseColor.rgb=mix(diffuseColor.rgb,base,strength);
    vec3 detailData=mix(texture2D(microA,surfaceUV).rgb,texture2D(microB,surfaceUV).rgb,surfaceKind);
   `:`
+   diffuseColor.a*=1.-smoothstep(58.,91.,distance(cameraPosition.xz,vRoad));
    vec3 land=texture2D(sidewalk,vMapUv).rgb;
    float surfaceKind=land.r;
    vec2 surfaceUV=vec2(vRoad.x,-vRoad.y);
@@ -63,7 +66,7 @@ function surfaceMaterial(map,isRoof,extras){
    diffuseColor.rgb=mix(diffuseColor.rgb,grain,.49*strength);
   `
   sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+body)
-  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.88,clamp(detailData.b,.24,.98),strength);')
+  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.88,clamp(detailData.b,.24,.98),strength)*min(1.,roughness/.82);')
   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+(isRoof?'metalnessFactor=.38*(1.-surfaceKind)*strength;':''))
   .replace('#include <normal_fragment_maps>',`
     vec3 dp1=dFdx(-vViewPosition),dp2=dFdy(-vViewPosition);

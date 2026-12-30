@@ -14,10 +14,13 @@ require(process.cwd()+'/dist/kit.js')
 for(let N of ['RGBELoader','KTX2Loader','GLTFLoader'])GeoKit[N].prototype.load=()=>{}
 let code=fs.readFileSync('dist/index.html','utf8').split('<script src="').slice(1).map(q=>q.split('"')[0]).filter(f=>!['kit.js','three.js'].includes(f)).map(n=>fs.readFileSync('dist/'+n,'utf8')).join('\n')
 const R={isWebGLRenderer:true,extensions:{has:()=>true},capabilities:{isWebGL2:true},shadowMap:{},domElement:{},getDrawingBufferSize:v=>v.set(800,450),setRenderTarget(){},render(s,c){s.updateMatrixWorld()}}
-const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {bird,pose,shots:()=>({drops,spots,count}),layers,riseAt,shops,world,motos,voices,health,solid,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
+const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {bird,pose,shots:()=>({drops,spots,count}),layers,riseAt,shops,world,motos,voices,health,solid,cars,crowns,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
 setImmediate(()=>{
  console.log(test.city.traffic.length,test.S.children.length,test.crowd.all.length)
  assert.equal(test.city.traffic.length,1609)
+ assert(test.cars.fleet.length>0)
+ assert.equal(new Set(test.crowns.map(c=>c[4])).size,6)
+ assert.equal(new Set(test.crowns.filter(c=>Math.hypot(c[0],c[1])<60).map(c=>c[4])).size,6)
  // Check the rendered elevations, including the inner and outer ortho layers.
  const point=new T.Vector3()
  for(const {mesh,n} of test.layers){
@@ -161,6 +164,33 @@ setImmediate(()=>{
  assert.equal(test.shots().count,2)
  for(let i=12;i<27;i++)test.frame(ms+i*70)
  assert.equal(test.crowd.hits,1)
+ let cursor=ms+2200
+ for(const mode of ['night','boss','survive']){
+  test.play.escape();click('home');click('modes');click(mode)
+  for(let j=0;j<175;j++)test.frame(cursor+=65)
+  assert(test.play.elapsed>5)
+ }
+ test.play.escape();click('home');click('free')
+ const car=test.cars.fleet.find(c=>Math.hypot(c.x,c.z)<70)
+ assert(car)
+ const original=car.x
+ test.cars.update(.08,[])
+ assert(Math.abs(car.x-original)>.01)
+ car.velocity=0;car.hold=1
+ test.p.set(car.x,6,car.z)
+ test.fire()
+ for(let i=0;i<22;i++)test.frame(cursor+=33)
+ assert.equal(test.voices.actor?.id,car.id)
+ assert(car.stain>0&&car.hold>0&&car.cries===1)
+ assert(test.play.plus.score>0)
+ test.fire()
+ for(let i=0;i<22;i++)test.frame(cursor+=33)
+ assert.equal(car.cries,2)
+ assert.equal(test.voices.actor,car)
+ test.cars.update(3,[]);test.cars.update(.1,[])
+ assert(car.velocity>0)
+ console.log('Vehicle movement, repeated driver hits, score, braking, restart and six tree types OK')
+ console.log('Three challenge modes and timed attacks OK')
  console.log('Tap on C and space in flight OK')
  console.log('Pickup, five stars, slipper, fall and replay OK')
  console.log('Scene, crash recovery and moving taxi impact OK')
