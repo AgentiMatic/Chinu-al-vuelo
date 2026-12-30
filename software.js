@@ -76,6 +76,10 @@ function render(){
  }
  }}
  for(let m of motos.near){let [u,y,d]=project(m.x,m.z,1);if(d>.45&&d<110&&u>-h*2/d&&u<w+h*2/d&&y>-h/d&&y<h+h/d)visible.push([d,{driver:m}])}
+ for(const c of cars.near){
+  const [u,y,d]=project(c.x,c.z,1)
+  if(d>.45&&d<120&&u>-h*3/d&&u<w+h*3/d)visible.push([d,{vehicle:[c.x,c.z,c.a,c.b,'car',c.paint,c.stain]}])
+ }
  for(let v of city.traffic){let [u,y,d]=project(v.x,v.z,1);if(d>.45&&d<86&&u>-h*2/d&&u<w+h*2/d&&y>-h/d&&y<h+h/d)visible.push([d,v])}
  for(let pole of poles){let [u,v,d]=project(pole.x,pole.z,4);if(d>.3&&d<112&&u>-500&&u<w+500)visible.push([d,pole])}
  for(let a of crowns){let [u,v,d]=project(a[0],a[1],a[2]);if(d>1&&d<215&&u>-h*7/d&&u<w+h*7/d&&v<h+h*9/d)visible.push([d,a])}
@@ -119,7 +123,8 @@ continue}
  continue
  }
  if(!b.pts){let [x,z,H,s]=b,[u,v]=project(x,z,H),base=project(x,z)[1],sz=h*s*1.46/d
- if(mango.image&&base-v>sz*.44)g.drawImage(mango.image,u-sz/2,v,sz,base-v)
+ const foliage=trees[b[4]].map.image||mango.image
+ if(foliage&&base-v>sz*.44)g.drawImage(foliage,u-sz/2,v,sz,base-v)
  else g.drawImage(sprite,u-sz/2,v-sz/2,sz,sz)
  continue}
  let roof=b.pts.map(([x,z])=>project(x,z,b.h)),floor=b.pts.map(([x,z])=>project(x,z))
@@ -177,7 +182,7 @@ continue}
 
  if(crowd.cut)for(let [depth,person] of visible)if(person.ped&&depth<=5)crowd.paint(person,g,project,h)
  for(let m of [...spots,...drops]){
- let q=m.position,[u,v,d]=project(q.x,q.z,q.y);if(d<.5)continue;g.fillStyle='white';g.beginPath();g.arc(u,v,h*.28/d,0,7);g.fill()}
+ let q=m.position,[u,v,d]=project(q.x,q.z,q.y);if(d<.5)continue;g.fillStyle='white';g.beginPath();g.arc(u,v,h*.28*(m.size||1)/d,0,7);g.fill()}
  if(world.night>.05)for(let pole of poles){
   if(Math.abs(pole.x-p.x)>70||Math.abs(pole.z-p.z)>70)continue
   let [x,y,depth]=project(pole.x,pole.z,7.5)
@@ -186,6 +191,7 @@ continue}
   light.addColorStop(0,'#fffad9');light.addColorStop(.15,'#ffc356b0');light.addColorStop(1,'#ffad3600')
   g.globalAlpha=world.night;g.fillStyle=light;g.fillRect(x-140,y-140,280,280);g.globalAlpha=1
  }
+ play.plus.props.paint(g,project,h)
  if(!bird.visible&&!walking)return
  if(walking&&firstPerson){
  let y=h*(.5+Math.tan(pitch)*.94)

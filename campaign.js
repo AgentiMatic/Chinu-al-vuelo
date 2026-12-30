@@ -39,13 +39,30 @@ function campaign(){
  function sheet(name,title,body,back='home',intro=false){
   show(name,'<div class="sheet'+(intro?' intro':'')+'"><div class="bar">'+btn(back,'← '+(back==='levels'?'Niveles':back==='pause'?'Pausa':'Menú'))+wallet()+'</div><h2>'+title+'</h2>'+body+local()+'</div>')
  }
+ const plus=temporada(save,write)
+ const exports3=()=>plus.clips.ready||plus.clips.busy?'<div class="pair">'+btn('share','Compartir clip')+btn('download','Guardar video')+'</div>':''
+ function modes(){
+  const cards=[['survive','Que no te tumben','Aguanta 90 s entre gavilanes, perros y chancletas.'],['night','Sereno de medianoche','Acierta a cinco peatones en la oscuridad.'],['boss','La patrona del parque','Acierta tres veces a la señora marcada y esquiva su chancleta.']]
+  sheet('modes','Retos de la sabana','<p>'+plus.progress()+'</p><div class="actions">'+cards.map(([a,h,d])=>btn(a,'<span>'+h+'<small>'+d+'</small></span>'+icon('arrow'))).join('')+'</div><p>Gana 50 monedas por reto. Encadena aciertos en seis segundos para multiplicar puntos.</p>'+exports3())
+ }
+ function loft(){
+  sheet('loft','El palomar','<p>Tu nido está sobre la estatua de las abarcas. Cada nivel admite una compañera más.</p><div class="actions">'+btn('nest','Nido '+save.nest+'/3 · Mejorar por 25 ◉','',save.nest>=3||save.coins<25)+btn('crew','Banda '+save.crew+'/'+save.nest+' · Reclutar por 15 ◉','',save.crew>=save.nest||save.coins<15)+'<p>Cinta del cuello</p><div class="pair">'+plus.styles.map((s,i)=>btn('tone'+i,s,i===save.ribbon?'gold':'')).join('')+'</div></div>')
+ }
+ function online(){
+  sheet('online','Vuelo en compañía','<p>Usen el mismo código y compitan por puntos en el parque. Hasta siete rivales visibles. Cada jugador tiene sus propios peatones.</p><div class="inputs3"><input id="alias3" placeholder="Alias" aria-label="Alias" maxlength="24"><input id="town3" value="Chinú" aria-label="Municipio" maxlength="24"><input id="room3" placeholder="Código de sala" aria-label="Código de sala" maxlength="12"></div><p>Al entrar compartirás tu alias, municipio y récord en el ranking público, y tu posición del juego en la sala. Usa un apodo. Puntuaciones sin verificar.</p><div class="actions">'+btn('join','Entrar en la sala','gold')+'<div class="pair">'+btn('global','Mundial')+btn('local','Municipal')+'</div></div><p id="online3"></p>')
+  plus.net.board()
+ }
+ function options(){
+  sheet('options','Controles y sonido','<p>G permite planear. Desciende en marcha para entrar en picada. Pulsa P cerca de un cable, árbol o techo para posarte. Busca comida a pie en el parque.</p><p>Con mando estándar, usa la palanca izquierda y los gatillos para volar. A dispara, B apunta, X planea, Y cambia a pie y Start pausa.</p><div class="actions">'+btn('sound','Música y ambiente · '+(save.music===false?'No':'Sí'))+btn('auto','Resolución automática · '+(plus.auto?'Sí':'No'))+btn('install','Instalar el juego')+'</div><p id="pwaInfo"></p>')
+ }
  function home(){
+  plus.leave();plus.reset()
   paused=active=false;ending=false;finishAt=0;threat=null;stun=0;run=newRun(0);target=null
   reset();$('report').hidden=true;$('data').setAttribute('aria-expanded','false')
-  show('home','<div class="homebox"><div><div class="eyebrow">Córdoba · Colombia · 2.0</div><h1>Chinú<span>al vuelo</span></h1></div><div class="actions">'+
+  show('home','<div class="homebox"><div><div class="eyebrow">Córdoba · Colombia · 3.0</div><h1>Chinú<span>al vuelo</span></h1></div><div class="actions">'+
    btn('levels',icon('flag')+'Campaña<span class="push">'+save.stars.filter(Boolean).length+' / 10</span>'+icon('arrow'),'gold')+
    btn('free',icon('wing')+'Vuelo libre<span class="push"></span>'+icon('arrow'))+
-   '<div class="pair">'+btn('birds',icon('bird')+'Palomas')+btn('awards',icon('trophy')+'Logros')+'</div>'+voices.controls()+local()+'</div></div>')
+   '<div class="pair">'+btn('birds',icon('bird')+'Palomas')+btn('awards',icon('trophy')+'Logros')+'</div><div class="pair">'+btn('modes','Retos')+btn('loft','Palomar')+btn('online','Salas y ranking')+btn('options','Ajustes')+'</div>'+exports3()+voices.controls()+local()+'</div></div>')
  }
  function levels(){
   sheet('levels','Campaña','<div class="cards">'+challenges.map(([name,,goal],i)=>{
@@ -64,7 +81,7 @@ function campaign(){
   }).join('')+'</div><p>Gana monedas en campaña. Puedes repetir niveles para conseguir más.</p>')
  }
  function awards(){
-  const list=achievements()
+  const list=achievements().concat([[save.secret?'Lluvia sabanera':'¿¿¿',save.secret?'Combo de cinco':'Logro secreto',save.secret],['Nido lleno','Recluta tres palomas',save.crew>=3]])
   sheet('awards','Logros · '+list.filter(a=>a[2]).length+'/'+list.length,'<div class="cards">'+list.map(([title,desc,done])=>'<div class="award '+(done?'':'dim')+'"><span class="coin">'+icon(done?'trophy':'lock')+'</span><div>'+title+'<small>'+desc+'</small></div></div>').join('')+'</div><p>'+save.hits+' aciertos · Mejor racha de '+save.streak+' · Mayor altura de acierto de '+Math.floor(save.height)+' m</p>')
  }
  function equip(){
@@ -81,9 +98,9 @@ function campaign(){
    c.needsUpdate=true
   })
  }
- function resume(){voices.unlock();stop();page='';paused=false;now=performance.now();lobby.hidden=true;document.body.classList.remove('inMenu');document.activeElement?.blur?.()}
- function start(n){
-  reset();equip();run=newRun(n);active=true;finishAt=0;ending=false;threat=null;stun=nextThrow=0;target=null
+ function resume(){voices.unlock();plus.unlock();stop();page='';paused=false;now=performance.now();lobby.hidden=true;document.body.classList.remove('inMenu');document.activeElement?.blur?.()}
+ function start(n,kind=n?"campaign":"free"){
+  reset();plus.reset(kind);equip();run=newRun(n);active=true;finishAt=0;ending=false;threat=null;stun=nextThrow=0;target=null
   alert.hidden=true;panel.hidden=guide.hidden=true;last=-1;ready=false;$('msg').hidden=true;next=0
   $('report').hidden=true;$('data').setAttribute('aria-expanded','false')
   $('reset').setAttribute('aria-label',n?'Reiniciar nivel':'Volver al parque')
@@ -91,26 +108,41 @@ function campaign(){
  }
  function pause(){
   if(!active||ending||world.replay)return
-  paused=true;voices.pause()
+  paused=true;voices.pause();plus.sound(false)
   let details=run.level===10?'<div class="cards">'+goals(run).slice(0,9).map((v,i)=>'<div class="award">'+challenges[i][0]+' · '+Math.min(i===6?run.best:v,challenges[i][2])+'/'+challenges[i][2]+'</div>').join('')+'</div>':''
-  show('pause','<div class="sheet '+(details?'':'intro')+'"><div class="eyebrow">En pausa</div><h2>'+(run.level?challenges[run.level-1][0]:'Vuelo libre')+'</h2>'+details+'<p>'+(run.level?hints[run.level-1]:'Explora el mapa sin límite de tiempo.')+'</p><p>Vida · '+health.hp+'/100 · '+health.hits+' golpes</p><p>Vuela a través del maíz para comer, del corazón para curarte y del rayo para recuperar energía. Descansa en un techo para bajar la búsqueda.</p><br><div class="actions">'+world.settings()+voices.controls()+(world.hasClip?btn('replay','↺ Ver repetición lenta'):'')+btn('resume','Continuar'+icon('arrow'),'gold')+btn('again',run.level?'Reiniciar nivel':'Volver al parque')+btn('home','Salir al menú')+'</div></div>')
+  const reto=({survive:['Que no te tumben','Resiste 90 segundos en vuelo. Esquiva las chancletas y los gavilanes.'],night:['Sereno de medianoche','Acierta a cinco peatones de noche.'],boss:['La patrona del parque','Acierta tres veces a la señora marcada y esquiva su chancleta.'],room:['Vuelo en compañía','Compite por puntos con las otras palomas de tu sala.']})[plus.mode]
+  show('pause','<div class="sheet '+(details?'':'intro')+'"><div class="eyebrow">En pausa</div><h2>'+(run.level?challenges[run.level-1][0]:reto?.[0]||'Vuelo libre')+'</h2>'+details+'<p>'+(run.level?hints[run.level-1]:reto?.[1]||'Explora el mapa sin límite de tiempo.')+'</p><p>Vida · '+health.hp+'/100 · '+health.hits+' golpes</p><p>Vuela a través del maíz para comer, del corazón para curarte y del rayo para recuperar energía. Descansa en un techo para bajar la búsqueda.</p><br><div class="actions">'+exports3()+world.settings()+voices.controls()+(world.hasClip?btn('replay','↺ Ver repetición lenta'):'')+btn('resume','Continuar'+icon('arrow'),'gold')+btn('again',run.level?'Reiniciar nivel':'Volver al parque')+btn('home','Salir al menú')+'</div></div>')
  }
  function crash(){
-  voices.stop();ending=true;finishAt=0;active=false;threat=null
+  plus.sound(false);voices.stop();ending=true;finishAt=0;active=false;threat=null
   alert.hidden=$('flip').hidden=true
-  sheet('result','¡Tremendo porrazo!', '<p>Te quedaste sin vida después de '+health.hits+' golpes. '+(run.level?'Vuelve a intentar el nivel '+run.level+'.':'Puedes volver a salir desde el parque.')+'</p><p>Frena antes de girar y suelta el descenso antes de aterrizar. Descansa dos segundos para empezar a recuperar vida.</p><div class="actions">'+btn('again',run.level?'Reintentar nivel':'Volver a volar','gold')+btn('home','Menú principal')+'</div>',run.level?'levels':'home',true)
+  sheet('result','¡Tremendo porrazo!', '<p>Te quedaste sin vida después de '+health.hits+' golpes. '+(run.level?'Vuelve a intentar el nivel '+run.level+'.':'Puedes volver a salir desde el parque.')+'</p><p>Frena antes de girar y suelta el descenso antes de aterrizar. Descansa dos segundos para empezar a recuperar vida.</p><div class="actions">'+btn('again',run.level?'Reintentar nivel':'Volver a volar','gold')+exports3()+btn('home','Menú principal')+'</div>',run.level?'levels':'home',true)
  }
  function result(won){
-  voices.stop();ending=true;finishAt=0;active=false
+  plus.sound(false)
+  plus.sound(false);voices.stop();ending=true;finishAt=0;active=false
   let n=run.level,msg=''
   if(won){
    let [number,gain]=reward(save,run);write()
    msg='<div class="scoreStars">'+stars(number)+'</div><p>+'+gain+' monedas · '+run.elapsed.toFixed(1)+' s · '+Math.floor(100*run.good/run.shots)+' % de precisión</p>'
   }else msg='<p>Lograste '+Math.min(goals(run)[n-1],challenges[n-1][2])+' de '+challenges[n-1][2]+' aciertos a tiempo.</p>'
-  sheet('result',won?(n===10?'¡Campaña completada!':'¡Nivel superado!'):'Se acabó el tiempo',msg+'<div class="actions">'+(won&&n<10?btn('pick'+(n+1),'Siguiente nivel'+icon('arrow'),'gold'):'')+btn('again',won?'Repetir nivel':'Reintentar',won?'':'gold')+btn('home','Menú principal')+'</div>','levels',true)
+  sheet('result',won?(n===10?'¡Campaña completada!':'¡Nivel superado!'):'Se acabó el tiempo',msg+'<div class="actions">'+(won&&n<10?btn('pick'+(n+1),'Siguiente nivel'+icon('arrow'),'gold'):'')+btn('again',won?'Repetir nivel':'Reintentar',won?'':'gold')+exports3()+btn('home','Menú principal')+'</div>','levels',true)
  }
  lobby.onclick=e=>{
   let a=e.target.closest('button')?.dataset.act;if(!a)return
+  if(a==='modes')return modes()
+  if(a==='online')return online()
+  if(a==='global'||a==='local')return plus.net.board(a==='local'?$('town3').value.trim():'')
+  if(a==='join'){if(plus.net.join())start(0,'room');return}
+  if(a==='options')return options()
+  if(a==='install')return plus.install()
+  if(a==='auto'){plus.auto=!plus.auto;resolution();return options()}
+  if(a==='sound'){plus.toggle();return options()}
+  if(a==='share'||a==='download')return plus.clips.share(a==='download')
+  if(a==='loft')return loft()
+  if(a==='nest'||a==='crew'){plus.buy(a);return loft()}
+  if(/^tone[0-3]$/.test(a)){plus.customize(+a[4]);return loft()}
+  if(['survive','night','boss'].includes(a))return start(0,a)
   if(a==='climate'||a==='quality'){if(a==='quality')world.detail();else world.change();pause();return}
   if(a==='replay'){resume();world.startReplay();return}
   if(a.startsWith('pick'))brief(+a.slice(4))
@@ -118,10 +150,10 @@ function campaign(){
    let n=+a.slice(4)
    if(!save.owned.includes(n)){if(save.coins<breeds[n][2])return;save.coins-=breeds[n][2];save.owned.push(n)}
    save.bird=n;write();equip();birds()
-  }else ({free:()=>start(0),start:()=>start(levelPick),again:()=>start(run.level),resume,pause,awards,levels,home,birds})[a]?.()
+  }else ({free:()=>start(0),start:()=>start(levelPick),again:()=>start(run.level,plus.mode),resume,pause,awards,levels,home,birds})[a]?.()
  }
  $('pause').onclick=pause
- $('reset').onclick=()=>{if(!ending)start(run.level)}
+ $('reset').onclick=()=>{if(!ending)start(run.level,plus.mode)}
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!page)pause()})
  function escape(){if(!page)pause();else if(page==='pause')resume();else if(page==='brief')levels();else if(page!=='home')home()}
  function taxiAt(q){
@@ -131,11 +163,13 @@ function campaign(){
    if(Math.abs(x*car.a+z*car.b)<=car.w&&Math.abs(z*car.a-x*car.b)<=car.d)return car
   }
  }
- function land(m,person,shoe=false,driver=null){
+ function land(m,person,shoe=false,driver=null,car=null){
   if(!active||ending)return
-  let taxi=driver||(!person&&!shoe?taxiAt(m.position):null)
+  let taxi=driver||(!car&&!person&&!shoe?taxiAt(m.position):null)
   const old=achievements().map(x=>x[2])
   scoreDrop(run,person,taxi,shoe,m.alt)
+  plus.hit(m,person,taxi||car,shoe)
+  if(car)cars.react(car)
   if(person){
    save.hits++;save.streak=Math.max(save.streak,run.streak);save.height=Math.max(save.height,m.alt)
    if(person.woven)save.hats++
@@ -145,12 +179,12 @@ function campaign(){
     nextThrow=run.elapsed+6
    }
   }
-  if(!taxi&&!person&&!shoe)crowd.nearMiss(m.position)
+  if(!car&&!taxi&&!person&&!shoe)crowd.nearMiss(m.position)
   if(taxi){save.taxis++;if(driver)motos.react(driver);else voices.say(39,{u:m.position.x,v:m.position.z})}
   if(shoe)save.shoe++
   const badge=achievements().find((a,i)=>a[2]&&!old[i])
   if(badge)note('★ '+badge[0])
-  if(person||taxi||shoe){world.trouble();write()}
+  if(person||taxi||shoe||car){world.trouble();write()}
   if(run.done){ending=true;finishAt=t+(person?2.23:1.45);threat=null;alert.hidden=true;$('flip').hidden=true}
   display()
  }
@@ -231,5 +265,5 @@ function campaign(){
   g.beginPath();g.arc(target.x,target.z,7,0,2*pi);g.fillStyle='#ffce3c';g.fill();g.lineWidth=2;g.strokeStyle='#243039';g.stroke()
  }
  home()
- return {sync(ms){now=ms},crash,get vulnerable(){return active&&!ending&&!page},escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
+ return {plus,sync(ms){now=ms},crash,get vulnerable(){return active&&!ending&&!page},escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
 }

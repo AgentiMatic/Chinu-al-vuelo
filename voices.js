@@ -1,16 +1,16 @@
 // Spoken reactions share the same line ID as the caption.
 const voices=(()=>{
- let ctx,volume=.85,current=null
+ let bus,ctx,volume=.85,current=null
  const tracks=[],files=[]
  const fetchTrack=i=>fetch('voz'+i+'.mp3').then(r=>r.arrayBuffer()).catch(()=>null)
- if(window.AudioContext||window.webkitAudioContext)for(let i=0;i<9;i++)files[i]=fetchTrack(i)
+ if(window.AudioContext||window.webkitAudioContext)for(let i=0;i<12;i++)files[i]=fetchTrack(i)
  try{let saved=localStorage.getItem('chinu.voz');if(saved!==null&&+saved>=0&&+saved<=1)volume=+saved}catch{}
  function unlock(){
   try{
    if(!window.AudioContext&&!window.webkitAudioContext)return
    ctx??=new (window.AudioContext||window.webkitAudioContext)()
    ctx.resume().catch(()=>{})
-   for(let i=0;i<9;i++)if(!tracks[i]){
+   for(let i=0;i<12;i++)if(!tracks[i]){
     tracks[i]=(files[i]||fetchTrack(i)).then(b=>b||fetchTrack(i)).then(b=>ctx.decodeAudioData(b)).catch(()=>tracks[i]=null)
     files[i]=null
    }
@@ -52,6 +52,7 @@ const voices=(()=>{
    const node=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
    node.buffer=buffer;node.connect(gain);gain.gain.value=0
    if(pan){gain.connect(pan);pan.connect(ctx.destination)}else gain.connect(ctx.destination)
+   if(bus)(pan||gain).connect(bus)
    Object.assign(event,{gain,pan,node});update()
    node.onended=()=>{node.disconnect();event.node=null}
    node.start(0,offset,length)
@@ -63,5 +64,5 @@ const voices=(()=>{
   volume=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%'
   try{localStorage.setItem('chinu.voz',volume)}catch{}
  })
- return {unlock,stop,update,say,controls,pause(){ctx?.suspend().catch(()=>{})},get speaking(){return !!current},get actor(){return current?.actor}}
+ return {stream(){if(ctx?.createMediaStreamDestination){bus??=ctx.createMediaStreamDestination();return bus.stream}},unlock,stop,update,say,controls,pause(){ctx?.suspend().catch(()=>{})},get speaking(){return !!current},get actor(){return current?.actor}}
 })()

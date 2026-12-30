@@ -129,13 +129,69 @@ for(let j=0;j<310;j++){
  g.fillStyle='hsl('+(72+rand()*34)+',24%,'+(13+rand()*17+(256-v)*.047+(1-r)*5)+'%)'
  g.beginPath();g.ellipse(u,v,2+rand()*5,1+rand()*2,rand()*3,0,7);g.fill()}}
 let mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(sprite),alphaTest:.48,side:T.DoubleSide});mat.map.colorSpace=T.SRGBColorSpace
-let forest=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:mango,alphaTest:.5,side:T.DoubleSide}),crowns.length*2),tmp=new T.Object3D()
-let topsMesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,crowns.length)
-crowns.forEach(([x,z,h,w],i)=>{
- for(let j=0;j<2;j++){
- tmp.position.set(x,h*.5+riseAt(x,z),z);tmp.scale.set(w*1.46,h,1);tmp.rotation.set(0,i+j*pi/2,0);tmp.updateMatrix();forest.setMatrixAt(i*2+j,tmp.matrix)}
- tmp.position.set(x,h*.74+riseAt(x,z),z);tmp.scale.set(w*1.39,w*1.39,1);tmp.rotation.set(-pi/2,0,i);tmp.updateMatrix();topsMesh.setMatrixAt(i,tmp.matrix)
+// The canopy coordinates come from the map. Species and sizes are artistic assignments.
+// Cut out each silhouette once and share it across the two renderers.
+const trees=[
+ {name:'Mango',map:mango,h:1,w:1.46,top:.74,tint:0xe0efd5},
+ {name:'Almendro',h:1.06,w:1.32,top:.84,tint:0xffdf96},
+ {name:'Suán',h:1.33,w:1.82,top:.77,tint:0x9ecba4},
+ {name:'Campano',h:1.15,w:2.12,top:.81,tint:0xe4ff9c},
+ {name:'Bonga de caucho',h:.97,w:1.23,top:.72,tint:0x95bf93},
+ {name:'Ceiba',h:1.72,w:1.67,top:.82,tint:0xfaefbd}
+]
+function treeAtlas(file,entries){
+ for(const [i] of entries){
+  const map=trees[i].map=new T.Texture();map.colorSpace=T.SRGBColorSpace
+ }
+ reliableTexture(loader,file,texture=>{
+  const img=texture.image,scale=img.width/480
+  for(const [i,x,y,w,h,outline] of entries){
+   const canvas=document.createElement('canvas')
+   canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale)
+   const ctx=canvas.getContext('2d')
+   ctx.setTransform(scale,0,0,scale,-x*scale,-y*scale)
+   if(outline){
+    ctx.beginPath();for(const q of outline)ctx.lineTo(...q)
+    ctx.closePath();ctx.clip()
+   }
+   ctx.drawImage(img,0,0,480,320)
+   const map=trees[i].map;map.image=canvas;map.needsUpdate=true
+   if(trees[i].material)trees[i].material.map=map
+  }
+ })
+}
+treeAtlas('arboles.webp',[[1,0,12,223,302],[2,223,2,257,312]])
+treeAtlas('copas.webp',[
+ [3,0,140,205,146,[[0,140],[181,140],[183,165],[202,195],[205,250],[205,286],[0,286]]],
+ [4,181,85,152,202,[[181,85],[303,85],[328,140],[333,178],[324,221],[325,287],[207,287],[202,195],[181,162]]],
+ [5,304,14,176,273,[[304,14],[480,14],[480,287],[330,287],[333,170],[338,130],[315,107],[304,107]]]
+])
+const tmp=new T.Object3D(),topsMesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,crowns.length)
+const cells=new Map()
+crowns.forEach((c,i)=>{
+ const [x,z]=c,kind=i>=crowns.length-13?(i+1)%6:Math.floor(Math.abs(sin(x*12.1+z*79.3)*12839))%6
+ const sp=trees[kind]
+ c[2]*=sp.h;c[3]*=sp.w/1.46;c[4]=kind
+ const key=kind
+ if(!cells.has(key))cells.set(key,[])
+ cells.get(key).push(c)
+ const w=c[3]*1.37
+ tmp.position.set(x,c[2]*sp.top+riseAt(x,z),z);tmp.scale.set(w,w*(kind===3?.82:1),1)
+ tmp.rotation.set(-pi/2,0,i);tmp.updateMatrix()
+ topsMesh.setMatrixAt(i,tmp.matrix);topsMesh.setColorAt(i,new T.Color(sp.tint))
 })
-forest.castShadow=true;S.add(forest,topsMesh)
-return {terrain,blocks,layers,geo,crowns,sprite,el,roofs,mango}
+S.add(topsMesh)
+for(const list of cells.values()){
+ const sp=trees[list[0][4]]
+ sp.material=new T.MeshBasicMaterial({map:sp.map.image?sp.map:mango,alphaTest:.5,side:T.DoubleSide})
+ const forest=new T.InstancedMesh(new T.PlaneGeometry(),sp.material,list.length*2)
+ list.forEach(([x,z,h,w],i)=>{
+  tmp.position.set(x,h*.5+riseAt(x,z),z);tmp.scale.set(w*1.46,h,1)
+  for(let j=0;j<2;j++){
+   tmp.rotation.set(0,i+j*pi/2,0);tmp.updateMatrix();forest.setMatrixAt(i*2+j,tmp.matrix)
+  }
+ })
+ forest.castShadow=true;S.add(forest)
+}
+return {terrain,blocks,layers,geo,crowns,sprite,el,roofs,mango,trees}
 }

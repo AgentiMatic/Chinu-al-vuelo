@@ -32,7 +32,7 @@ function pedestrians(){
  function closest(x,z,r,exclude){
   let found=null
   for(const b of all){
-   if(b===exclude||Math.abs(x-b.u)>r||Math.abs(z-b.v)>r)continue
+   if(b.riding>t||b===exclude||Math.abs(x-b.u)>r||Math.abs(z-b.v)>r)continue
    const d=Math.hypot(x-b.u,z-b.v)
    if(d>=r||b.smear>t||t-b.lastAside<6)continue
    let clear=true
@@ -125,26 +125,67 @@ function pedestrians(){
  }
  function locate(a){a.u=a.x+a.dx*a.dist;a.v=a.z+a.dz*a.dist}
  function clear(){
-  voices.stop();hits=0;aim=false;cut=false;focus=null;until=0;near.length=0
+  groups=null;voices.stop();hits=0;aim=false;cut=false;focus=null;until=0;near.length=0
   bubble.hidden=reticle.hidden=true;button.setAttribute('aria-pressed','false')
-  for(let a of all){a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.partner=null;a.recognized=-100;a.lastAside=a.startled=-10;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;locate(a);a.prevX=a.u;a.prevZ=a.v}
+  for(let a of all){a.simAt=t;a.checkAt=0;a.dist=a.initial;a.sign=a.id%2?-1:1;a.wait=a.pause;a.phase=a.id;a.partner=null;a.recognized=-100;a.lastAside=a.startled=-10;a.throwAt=-10;a.reaction=-10;a.lastCry=-10;a.smear=0;locate(a);a.prevX=a.u;a.prevZ=a.v}
  }
  function toggle(){
   if(walking)return
   focus=null;aim=!aim;button.setAttribute('aria-pressed',String(aim));button.blur()
  }
  button.onclick=toggle
- function update(dt){
+ let groups=null,cycle=0,local=[]
+ function schedule(){
+  groups=Array.from({length:12},()=>[])
+  local=[]
+  for(const a of all){
+   a.simAt=t
+   if((a.u-p.x)**2+(a.v-p.z)**2<140**2)local.push(a)
+   else groups[a.id%12].push(a)
+  }
+ }
+ function update(frameDt){
   near.length=0
-  for(let a of all){
+  if(!groups)schedule()
+  const bucket=groups[cycle++%groups.length]
+  // Simulate distant walkers in staggered batches, full rate near the bird.
+  for(let i=bucket.length-1;i>=0;i--){
+   const a=bucket[i]
+   if((a.u-p.x)**2+(a.v-p.z)**2<140**2){
+    local.push(a);bucket[i]=bucket[bucket.length-1];bucket.pop()
+   }
+  }
+  for(let i=local.length-1;i>=0;i--){
+   const a=local[i]
+   if((a.u-p.x)**2+(a.v-p.z)**2>160**2&&!a.boss&&!a.domino&&!a.vendor&&!a.partner){
+    groups[a.id%12].push(a);local[i]=local[local.length-1];local.pop()
+   }
+  }
+  for(const list of [local,bucket])for(let a of list){
+   const dt=Math.max(frameDt,Math.min(1,t-a.simAt));a.simAt=t
    a.prevX=a.u;a.prevZ=a.v
+   if(a.riding>t)continue
    if(a.lastCry>=0&&t-a.lastCry>9&&t-a.recognized>25&&p.y<15&&!voices.speaking&&Math.hypot(p.x-a.u,p.z-a.v)<5){
     a.recognized=t;voices.say(68+Math.floor(Math.random()*3),a,'Te reconoció')
    }
    let age=t-a.reaction,protest=age<2.25,run=age>=2.25&&age<5.6
    a.wait=Math.max(0,a.wait-dt)
    a.moving=!a.partner&&t-a.startled>1.3&&!protest&&(run||!a.wait)
-   if(a.moving){
+   if(a.domino||a.boss||a.film>t)a.moving=false
+   if(!a.domino&&!a.boss&&age>=2.25&&(a.sweep>t||a.cover>t)){
+    const chase=a.sweep>t,[x,z]=chase?[p.x,p.z]:a.shelter
+    const d=Math.hypot(x-a.u,z-a.v)
+    a.turn=Math.atan2(x-a.u,z-a.v)
+    const k=Math.min(d,dt*3.1)/Math.max(.01,d),X=a.u+(x-a.u)*k,Z=a.v+(z-a.v)*k
+    a.moving=d>.6&&ground(X,Z)<.35
+    if(a.moving){a.u=X;a.v=Z;a.phase+=dt*13}
+    if(chase&&d<1.45&&p.y<2.3&&!world.fall){world.strike('Escobazo',17);a.sweep=0}
+    a.returning=true
+   }else if(a.returning){
+    const X=a.x+a.dx*a.dist,Z=a.z+a.dz*a.dist,d=Math.hypot(X-a.u,Z-a.v)
+    const k=Math.min(1,dt*2.4/Math.max(.01,d))
+    a.u+=(X-a.u)*k;a.v+=(Z-a.v)*k;a.phase+=dt*9;a.returning=d>.1
+   }else if(a.moving){
     let step=dt*a.pace*(run?2.85:1)
     a.phase+=step*(run?3.75:4.55);a.dist+=a.sign*step
     if(a.dist<0||a.dist>a.len){a.dist=Math.min(a.len,Math.max(0,a.dist));a.sign*=-1;a.wait=.55+(a.id%5)*.36}
@@ -156,7 +197,7 @@ function pedestrians(){
  function impact(q,oldY){
   let victim=null,best=.64**2
   for(let a of all){
-   if(Math.abs(a.u-q.x)>1.2||Math.abs(a.v-q.z)>1.2)continue
+   if(a.riding>t||Math.abs(a.u-q.x)>1.2||Math.abs(a.v-q.z)>1.2)continue
    let head=.09+(a.woven?1.88:1.79)*a.size
    if(oldY<head-.16||q.y>head+.15)continue
    let f=Math.min(1,Math.max(0,(oldY-head)/Math.max(.0001,oldY-q.y)))
@@ -171,23 +212,27 @@ function pedestrians(){
   let id=bags[track][Number(t-a.lastCry<9)]()
   if(voiceLines[id]===a.cry)id=bags[track][0]()
   if(t-a.lastCry<9&&track===2)id=world.stars>=4?72:world.stars===3?73:Math.random()<.5?71:75
+  if(a.domino)id=78
+  else if(a.boss)id=87
+  else if(a.film>t)id=83
+  else if(a.long&&a.id%2===0)id=86
   a.cry=voiceLines[id];protest(a,id,track)
   a.lastCry=t
   focus=a;until=t+2.15
-  if(walking||Math.hypot(p.x-a.u,p.z-a.v)>12||Math.abs(speed)>4){until=0}
+  if(walking){until=0}
   else {clearTimeout(timer);$('msg').hidden=true}
   return a
  }
  function camera(){
   if(walking){aim=false;until=0;button.setAttribute('aria-pressed','false')}
-  if(t>=until||walking||Math.abs(speed)>4||keys.arrowup||keys.arrowdown||jx||jy||keys.a||keys.d)focus=null
+  if(t>=until||walking||keys.w||keys.s||keys.arrowup||keys.arrowdown||jx||jy||keys.a||keys.d)focus=null
   cut=!!focus
   bird.visible=!(walking&&firstPerson)&&!aim&&!cut
   reticle.hidden=!aim||cut; bubble.hidden=!voices.update()
   if(cut){
    let a=focus,angle=a.turn
    for(let i=0;i<12;i++){
-    angle=a.turn+i*.524
+    angle=a.turn+i*.524+.3*sin(2.15-until+t)
     let valid=true
     for(let r=.45;r<4;r+=.45)if(ground(a.u+r*sin(angle),a.v+r*cos(angle))>.3)valid=false
     if(valid)break
@@ -201,8 +246,9 @@ function pedestrians(){
    const goal=world.aim();C.lookAt(goal.x,Math.min(1.82,h-1),goal.z)
    let eta=Math.sqrt(Math.max(0,2*(p.y-2.24)/31))
    let onTarget=play.level?play.ready():near.some(a=>Math.hypot(a.u-goal.x,a.v-goal.z)<.64&&p.y>2.2)
-   reticle.classList.toggle('ready',onTarget)
-   reticle.dataset.label=p.y<2.2?'Sube un poco':onTarget?'¡Ahora!':eta.toFixed(1)+' s'
+   const carReady=!play.level&&p.y>2.2&&cars.aim()
+   reticle.classList.toggle('ready',onTarget||carReady)
+   reticle.dataset.label=p.y<2.2?'Sube un poco':carReady?'¡Carro!':onTarget?'¡Ahora!':eta.toFixed(1)+' s'
   }
   C.updateMatrixWorld()
  }
@@ -212,6 +258,8 @@ function pedestrians(){
   let age=t-Math.max(a.reaction,a.startled),aside=a.partner&&t-a.reaction>=2.15
   let angry=aside?voices.actor===a:age<(a.startled>a.reaction?1.3:2.25),run=!aside&&t-a.reaction>=2.25&&t-a.reaction<5.6
   let angle=aside?Math.atan2(a.partner.u-a.u,a.partner.v-a.v):angry?a.turn:Math.atan2(a.dx*a.sign,a.dz*a.sign)
+  if(a.domino)angle=Math.atan2(-17-a.u,17-a.v)
+  else if(a.film>t||a.cover>t||a.sweep>t)angle=a.turn
   let ca=cos(angle),sa=sin(angle),scale=a.size
   let wave=a.moving?sin(a.phase):0,hop=angry?.21*Math.max(0,sin(Math.min(pi,age*9))):0
   let y=.124+(gpu?riseAt(a.u,a.v):0)+scale*(.025*Math.abs(wave)+hop)
@@ -309,6 +357,22 @@ function pedestrians(){
     elbow=pt(.45*s,1.55+.17*flail,.025)
     hand=s===1&&age>.47?pt(.065*flail,1.88,tilt+.045):pt(s*(.52+.12*flail),1.84+.18*flail,.12)
    }
+   if(a.domino){
+    const sip=s<0?Math.max(0,sin(t*.87+a.id))**4:0
+    hand=pt(.14*s,1.05+.04*sin(t*2+a.id)+sip*.43,.43-sip*.25)
+    if(s>0)part(hand,pt(.14,1.07,.51),.065,'#fff2ce')
+    else{part(hand,pt(-.14,1.19+sip*.43,.43-sip*.25),.086,'#faf4dd');part(pt(-.14,1.18+sip*.43,.43-sip*.25),pt(-.14,1.2+sip*.43,.43-sip*.25),.08,'#502816')}
+   }
+   if(a.film>t&&s===1){
+    hand=pt(.18,1.62,.44);elbow=pt(.36,1.3,.28)
+    part(hand,pt(.18,1.82,.44),.117,'#152330',.045)
+    part(pt(.18,1.67,.47),pt(.18,1.79,.47),.09,'#78b3c8',.022)
+   }
+   if(a.sweep>t&&s===1){
+    hand=pt(.35,1.25,.27)
+    part(pt(.32,.23,.53),pt(.37,1.89,.11),.047,'#82532d')
+    part(pt(.16,.15,.54),pt(.53,.15,.54),.19,'#c6a462')
+   }
    if(s===-1&&a.throwAt-t<.55&&a.throwAt-t>-.29){
     let wind=(t-a.throwAt)*4
     elbow=pt(-.43,1.55,.045)
@@ -345,6 +409,7 @@ function pedestrians(){
   }
   return a.blocked=false
  }
+ const viewCone=gpu&&new T.Frustum(),clipMatrix=gpu&&new T.Matrix4(),bounds=gpu&&new T.Sphere(new T.Vector3(),2.5),tintCache=new Map()
  function render(){
   if(!gpu)return
   for(const mesh of partsGPU)mesh.count=0
@@ -356,10 +421,20 @@ function pedestrians(){
    tmp.scale.set(w,kind?len:len+w*.68,d)
    tmp.rotation.set(0,rot,0)
    if(len>.001)tmp.quaternion.setFromUnitVectors(axis,vec.normalize()).multiply(spin.setFromAxisAngle(axis,rot))
-   tmp.updateMatrix();mesh.setMatrixAt(mesh.count,tmp.matrix);mesh.setColorAt(mesh.count++,color.set(c))
+   tmp.updateMatrix();mesh.setMatrixAt(mesh.count,tmp.matrix);let tint=tintCache.get(c)
+   if(!tint){tint=new T.Color(c);tintCache.set(c,tint)}
+   mesh.setColorAt(mesh.count++,tint)
   }
-  for(let a of near)if(!occluded(a))pose(a,add)
-  for(let mesh of partsGPU){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}
+  C.updateMatrixWorld()
+  viewCone.setFromProjectionMatrix(clipMatrix.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse))
+  const base=riseAt(C.position.x,C.position.z)
+  for(let a of near){
+   bounds.center.set(a.u,1+riseAt(a.u,a.v)-base,a.v)
+   if(viewCone.intersectsSphere(bounds)&&!occluded(a))pose(a,add)
+  }
+  for(let mesh of partsGPU)if(mesh.count)for(const buf of [mesh.instanceMatrix,mesh.instanceColor]){
+   buf.clearUpdateRanges?.();buf.addUpdateRange?.(0,mesh.count*buf.itemSize);buf.needsUpdate=true
+  }
  }
  function paint(a,g,project,H){
   let parts=[]

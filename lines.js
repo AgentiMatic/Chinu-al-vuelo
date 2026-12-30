@@ -154,3 +154,8 @@ const voiceClips=[
  [8, 21.64, 3.36],
  [8, 25.24, 3.36]
 ]
+
+voiceLines.push(...["¡Tinto caliente, a la orden!","¡Seis doble, compadre! ¡Te cerré!","¡Erda, me cagó la ficha, carajo!","¡Empanadas, empanadas calienticas!","¡Súbete, que te llevo al parque!","¡Nojoda, casi me voy de jeta!","¡Mira, ahí viene! ¡La estoy grabando!","¡Qué vaina, se cagó en la cámara!","¡Corre, métete bajo el techo!","¡Bájate, que te tengo tu chancleta!","¡Te voy a dar con la escoba, carajo!","¡Ajá, otra vez tú, paloma fregona!"])
+for(let i=0;i<12;i++)voiceClips.push([9,i*4,3.94])
+voiceLines.push(...["¡Nojoda! ¡Acabo de lavar el carro y viene este hijo de puta a ensuciarme el parabrisas otra vez!","¡Joa, gallo! ¡Esa hijueputa paloma sí sigue inquieta!","¡Erda, compae! ¡Me cagó el vidrio esa malparida!","¡Otra vez tú! ¿Qué mondá tienes contra mi carro?","¡Nojoda, ni he salido del lavadero y ya me cagó el carro!","¡Joa! ¡Prende el limpiabrisas, que no veo un carajo!","¡Ay, paloma hijueputa! ¡Con tanto techo y me escogiste a mí!","¡Ajá! ¿Y ahora quién me limpia esta vaina, malparida?"])
+voiceClips.push([10,0,7.68],[10,8.1,4.85],[10,13.3,4.9],[10,18.46,5.43],[11,3.03,4.61],[11,8.04,4.95],[11,13.29,4.89],[11,18.5,5.39])

@@ -6,42 +6,60 @@ function streets(){
  const gravel=asset('grass_path_2'),grass=asset('aerial_grass_rock'),brick=asset('red_brick_pavers')
  for(let m of [grass,brick,gravel,asphalt,concrete])m.wrapS=m.wrapT=T.RepeatWrapping
  sky.mapping=T.EquirectangularReflectionMapping
- const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
- canvas.width=canvas.height=3072
- let mat=new T.CanvasTexture(canvas);mat.colorSpace=T.SRGBColorSpace;mat.anisotropy=8
- let mask=document.createElement('canvas');mask.width=mask.height=768
- const maskCtx=mask.getContext('2d'),sidewalk=new T.CanvasTexture(mask)
- let plane=new T.Mesh(new T.PlaneGeometry(120,120,240,240),surfaceMaterial(mat,false,{sidewalk,asphaltColor:asphalt,stoneColor:concrete,gravel,grass,brick}))
- let roadHeight=new T.CanvasTexture(mask)
- plane.material.displacementMap=roadHeight
- plane.material.displacementScale=.087
- plane.receiveShadow=true;plane.frustumCulled=false
- if(compressed)for(let [m,name] of [[asphalt,'asphalt_02'],[concrete,'concrete_pavement']]){m.userData.asset=name;compressed(plane.material,name)}
- plane.rotation.x=-pi/2;plane.position.y=.067;S.add(plane)
- let cx=0,cz=0,radius=60,ready=false
- function paint(extent){
-  if(!asphalt.image||!concrete.image){
-   if(!ready&&t<4)return
-   for(let [tex,c] of [[asphalt,'#726f69'],[concrete,'#c7bda9']])if(!tex.image){
-    const img=document.createElement('canvas');img.width=img.height=64
-    const context=img.getContext('2d');context.fillStyle=c;context.fillRect(0,0,64,64)
-    tex.image=img;tex.needsUpdate=true
+ // Keep a bounded ring of road surfaces. Recycle only tiles outside the active square.
+ const gpu=R.isWebGLRenderer, span=48, half=span/2, pool=[],active=new Map()
+ const mobile=matchMedia('(pointer:coarse)').matches
+ // Index short street segments once, preserving original paint order at intersections.
+ const pathsByTile=new Map()
+ for(const [,w,pts,surface] of roads){
+  const roadTiles=new Map()
+  for(let i=1;i<pts.length;i++){
+   const [x,z]=pts[i-1],[X,Z]=pts[i],margin=half+Math.max(13,w*.44+3)
+   for(let a=Math.ceil((Math.min(x,X)-margin)/span);a<=Math.floor((Math.max(x,X)+margin)/span);a++)
+    for(let b=Math.ceil((Math.min(z,Z)-margin)/span);b<=Math.floor((Math.max(z,Z)+margin)/span);b++){
+     const key=a*1000+b
+     let path=roadTiles.get(key)
+     if(!path){
+      path=new Path2D();roadTiles.set(key,path)
+      if(!pathsByTile.has(key))pathsByTile.set(key,[])
+      pathsByTile.get(key).push([path,w,surface])
+     }
+     path.moveTo(x,z);path.lineTo(X,Z)
+    }
+  }
+ }
+ let epoch=0,alpha=0
+ function allocate(){
+  const canvas=document.createElement('canvas'),mask=document.createElement('canvas')
+  canvas.width=canvas.height=mobile?512:640;mask.width=mask.height=192
+  const slot={canvas,ctx:canvas.getContext('2d'),maskCtx:mask.getContext('2d')}
+  if(gpu){
+   const mat=new T.CanvasTexture(canvas),sidewalk=new T.CanvasTexture(mask)
+   mat.colorSpace=T.SRGBColorSpace;mat.anisotropy=4
+   const material=surfaceMaterial(mat,false,{sidewalk,asphaltColor:asphalt,stoneColor:concrete,gravel,grass,brick})
+   const plane=new T.Mesh(new T.PlaneGeometry(span,span,64,64),material)
+   material.displacementMap=sidewalk;material.displacementScale=.087
+   plane.receiveShadow=true
+   if(compressed)for(let [m,name] of [[asphalt,'asphalt_02'],[concrete,'concrete_pavement']]){m.userData.asset=name;compressed(material,name)}
+   plane.rotation.x=-pi/2;S.add(plane)
+   Object.assign(slot,{plane,mat,sidewalk})
+  }
+  pool.push(slot);return slot
+ }
+ function paint(slot,cx,cz){
+  Object.assign(slot,{cx,cz,epoch})
+  if(gpu){
+   const {plane,mat,sidewalk}=slot
+   plane.position.set(cx,.087,cz)
+   const P=plane.geometry.attributes.position
+   for(let k=0;k<P.count;k++){
+    const x=cx+P.getX(k),z=cz-P.getY(k)
+    P.setZ(k,riseAt(x,z)+.011*sin(x*1.1+z*.63)*cos(z*1.28))
    }
+   P.needsUpdate=true;plane.geometry.computeVertexNormals();plane.geometry.computeBoundingSphere()
+   mat.needsUpdate=sidewalk.needsUpdate=true
   }
-  ready=true;radius=extent
-  if(R.isWebGLRenderer)plane.scale.set(radius/60,radius/60,1)
-  cx=Math.round(p.x/18)*18;cz=Math.round(p.z/18)*18
-  if(R.isWebGLRenderer){
-  plane.position.set(cx,.087,cz)
-  let P=plane.geometry.attributes.position
-  for(let k=0;k<P.count;k++){
-   let x=cx+P.getX(k)*radius/60,z=cz-P.getY(k)*radius/60
-   P.setZ(k,riseAt(x,z)+.011*sin(x*1.1+z*.63)*cos(z*1.28))
-  }
-  P.needsUpdate=true;plane.geometry.computeVertexNormals()
-  }
-  raster(ctx,maskCtx,cx,cz,radius)
-  mat.needsUpdate=true;changed=false;nearX=Infinity
+  raster(slot.ctx,slot.maskCtx,cx,cz,half)
  }
  function raster(ctx,maskCtx,cx,cz,radius){
   let size=ctx.canvas.width
@@ -54,21 +72,12 @@ function streets(){
   let scale=maskCtx.canvas.width/(2*radius)
   maskCtx.setTransform(scale,0,0,scale,scale*(radius-cx),scale*(radius-cz))
   groundCover(ctx,maskCtx,cx,cz,radius,{stone,gravel:pattern(gravel.image||concrete.image,4.8),grass:pattern(grass.image||gravel.image||concrete.image,6.4),brick:pattern(brick.image||concrete.image,3.6)})
-  let paths=[]
-  for(let [name,w,pts,surface] of roads){
-   let path=new Path2D(),show=false
-   for(let i=1;i<pts.length;i++){
-    let [x,z]=pts[i-1],[a,b]=pts[i]
-    if(Math.max(x,a)<cx-radius-13||Math.min(x,a)>cx+radius+13||Math.max(z,b)<cz-radius-13||Math.min(z,b)>cz+radius+13)continue
-    path.moveTo(x,z);path.lineTo(a,b);show=true
-   }
-   if(show)paths.push([path,w,surface])
-  }
+  const paths=pathsByTile.get(cx/span*1000+cz/span)||[]
   maskCtx.lineCap='round'
   for(let [path,w] of paths){maskCtx.strokeStyle='#f00';maskCtx.lineWidth=w*.87+5.6;maskCtx.stroke(path)}
   maskCtx.strokeStyle='black'
   for(let [path,w] of paths)if(w>4){maskCtx.lineWidth=w*.87;maskCtx.stroke(path)}
-  if(R.isWebGLRenderer)sidewalk.needsUpdate=roadHeight.needsUpdate=true
+
   ctx.lineCap='round'
   for(let [width,fill] of [[5.6,stone],[.66,'#857b6c'],[.48,'#d2cabc'],[.19,'#3e3b35'],[0,road]]){
    for(let [path,w,surface] of paths){
@@ -99,9 +108,6 @@ function streets(){
   for(let [x,z,h,r] of crowns)if(Math.abs(x-cx)<radius+15&&Math.abs(z-cz)<radius+15){
     ctx.globalAlpha=.48;ctx.drawImage(sprite,x-r*.8+h*.38,z-r*.85-h*.2,r*1.55,r*1.45);ctx.globalAlpha=1
   }
-  ctx.globalCompositeOperation='destination-in'
-  let fade=ctx.createRadialGradient(cx,cz,radius*.72,cx,cz,radius);fade.addColorStop(0,'white');fade.addColorStop(1,'transparent');ctx.fillStyle=fade;ctx.fillRect(cx-radius,cz-radius,2*radius,2*radius)
-  ctx.globalCompositeOperation='source-over'
  }
  function update(){
   if(sky.image&&!S.environment&&R.isWebGLRenderer){
@@ -109,14 +115,40 @@ function streets(){
    env.getContext('2d').drawImage(sky.image,0,0,1024,512);S.environment=new T.CanvasTexture(env)
    S.environment.colorSpace=T.SRGBColorSpace;S.environment.mapping=T.EquirectangularReflectionMapping
   }
-  let extent=p.y>32?140:p.y>14?96:60
-  if(Math.abs(p.y-32)<2&&radius>=96||Math.abs(p.y-14)<2&&radius<=96)extent=radius
-  plane.material.opacity=Math.max(0,Math.min(1,(68-p.y)/37))
-  if(plane.material.opacity>0&&(changed||extent!==radius||Math.abs(p.x-cx)>radius*.25||Math.abs(p.z-cz)>radius*.25))paint(extent)
-  plane.visible=ready&&plane.material.opacity>0
-  if(plane.material.opacity===0)canvas.style.opacity=0
+  if(changed){epoch++;changed=false}
+  alpha=Math.max(0,Math.min(1,(68-p.y)/37))
+  if(!asphalt.image||!concrete.image){
+   if(t<4)return
+   for(let tex of [asphalt,concrete])if(!tex.image){
+    const img=document.createElement('canvas');img.width=img.height=64
+    const context=img.getContext('2d');context.fillStyle=tex===asphalt?'#726f69':'#c7bda9';context.fillRect(0,0,64,64)
+    tex.image=img;tex.needsUpdate=true
+   }
+  }
+  const x0=Math.round(p.x/span),z0=Math.round(p.z/span)
+  const lead=Math.max(-18,Math.min(18,speed*.6)),px=p.x+sin(yaw)*lead,pz=p.z-cos(yaw)*lead
+  let best=Infinity,target
+  for(const [key,q] of active)if(Math.abs(q.cx/span-x0)>2||Math.abs(q.cz/span-z0)>2){
+   active.delete(key);q.free=true
+   if(gpu)q.plane.visible=false
+   else q.canvas.style.opacity=0
+  }
+  if(p.y<75)for(let i=x0-2;i<=x0+2;i++)for(let j=z0-2;j<=z0+2;j++){
+   const key=i*1000+j,q=active.get(key)
+   if(q?.epoch===epoch)continue
+   const d=(i*span-px)**2+(j*span-pz)**2
+   if(d<best){target={key,q,x:i*span,z:j*span};best=d}
+  }
+  // One raster, mesh update and texture upload at most per frame.
+  if(target){
+   const q=target.q||pool.find(s=>s.free)||allocate()
+   q.free=false;paint(q,target.x,target.z);active.set(target.key,q)
+  }
+  if(gpu)for(let q of active.values()){
+   q.plane.visible=alpha>0;q.plane.material.opacity=alpha
+   q.plane.material.roughness=.82-.68*world.rain
+  }
  }
- let closeup,nearX=Infinity,nearZ=Infinity
  function soft(back,raw){
   function projectTile(el,x,z,r,layer,opacity){
    if(!el.parentNode){el.style.cssText='position:absolute;top:0;left:0;transform-origin:0 0;z-index:'+layer;back.append(el)}
@@ -124,20 +156,12 @@ function streets(){
    el.style.transform='matrix3d('+[...I.map((v,i)=>v-O[i]),...J.map((v,i)=>v-O[i]),0,0,1,0,...O].join(',')+')'
    el.style.opacity=opacity
   }
-  if(plane.visible)projectTile(canvas,cx,cz,radius,3,plane.material.opacity)
-  if(ready&&C.position.y<8){
-   if(!closeup){closeup=document.createElement('canvas');closeup.width=closeup.height=2048}
-   if(Math.hypot(C.position.x-nearX,C.position.z-nearZ)>3){
-    nearX=Math.round(C.position.x);nearZ=Math.round(C.position.z)
-    raster(closeup.getContext('2d'),maskCtx,nearX,nearZ,10)
-   }
-   projectTile(closeup,nearX,nearZ,10,4,Math.min(1,(8-C.position.y)/3))
-  }else if(closeup)closeup.style.opacity=0
+  for(const q of active.values())projectTile(q.canvas,q.cx,q.cz,half,3,alpha)
   if(sky.image){
    back.style.backgroundImage='url('+sky.image.src+')';back.style.backgroundSize='auto 250%';back.style.backgroundPosition=(-yaw*innerHeight*.796)+'px '+(walking?'56%':'80%')
   }
  }
- return {update,soft}
+ return {update,soft,get tileCount(){return pool.length}}
 }
 function streetPoint(){
  let best=Infinity,point
@@ -149,6 +173,7 @@ function streetPoint(){
  return point
 }
 function streetMode(){
+ if(!walking&&['boss','survive'].includes(play.plus.mode)){note('Este reto se juega en vuelo');return}
  walking=!walking;firstPerson=false
  if(walking){
   let r=streetPoint()

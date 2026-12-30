@@ -15,11 +15,12 @@ function assets(){
     if(m.userData.current?.[key])m.userData.current[key].value=tex
    }
   }
-  if(cached.has(name)){cached.get(name).push(use);return}
+  if(cached.has(name)){const list=cached.get(name);if(list.texture)use(list.texture);else list.push(use);return}
   cached.set(name,[use])
   const bind=()=>loader.load(name+'.ktx2',tex=>{
    tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
-   for(let apply of cached.get(name))apply(tex)
+   cached.get(name).texture=tex
+   for(let apply of cached.get(name).splice(0))apply(tex)
   },undefined,()=>{})
   bind()
  }
@@ -43,7 +44,7 @@ function district(){
    for(let v of tile.extras.props){
     const [X,Z,a,b,kind]=v
     traffic.push({x:X,z:Z,vehicle:v})
-    const car={x:X,z:Z,w:kind==='car'?2.09:1,d:kind==='car'?.91:kind==='taxi'?.5:.32,h:kind==='car'?1.5:kind==='taxi'?1.93:1.38,a,b}
+    const car={car:kind==='car',id:traffic.length,x:X,z:Z,w:kind==='car'?2.09:1,d:kind==='car'?.91:kind==='taxi'?.5:.32,h:kind==='car'?1.5:kind==='taxi'?1.93:1.38,a,b}
     for(let i=Math.floor((X-3)/12);i<=Math.floor((X+3)/12);i++)for(let j=Math.floor((Z-3)/12);j<=Math.floor((Z+3)/12);j++){
      let k=i*10000+j
      if(!parked.has(k))parked.set(k,[])
@@ -51,7 +52,7 @@ function district(){
     }
    }
   }
-  motos.validate()
+  motos.validate();cars.build()
  }).catch(()=>{if(!records.length)setTimeout(indexTiles,3500)})}
  indexTiles()
  const frustum=new T.Frustum(),vp=new T.Matrix4()
@@ -61,7 +62,8 @@ function district(){
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse))
   for(let v of records){
    v.dist=v.mid.distanceTo(C.position)-v.radius
-   v.cost=v.dist+(frustum.intersectsSphere(new T.Sphere(v.mid,v.radius))?0:75)
+   const along=((v.mid.x-p.x)*sin(yaw)-(v.mid.z-p.z)*cos(yaw))/Math.max(1,v.dist+v.radius)
+   v.cost=v.dist-Math.max(0,along)*Math.min(70,Math.max(0,speed)*1.85)+(frustum.intersectsSphere(new T.Sphere(v.mid,v.radius))?0:75)
    if(v.obj){
     v.obj.visible=v.dist<135
     if(v.dist>225){S.remove(v.obj);v.obj.traverse(o=>o.geometry?.dispose());v.obj=null}
@@ -120,5 +122,6 @@ function canvasVehicle(g,project,v){
    body(-.22,1.88,0,1.78,.105,1.05,0xd19c26)
   }
  }
+ if(car&&(v[6]>t||cars.parkedCars.some(q=>q.stain>t&&q.x===x&&q.z===z)))body(1.1,1.23,0,.06,.28,.28,0xfff9e4)
  for(let [,c,pts] of faces.sort((a,b)=>b[0]-a[0])){g.fillStyle=c;g.beginPath();for(let p of pts)g.lineTo(p[0],p[1]);g.closePath();g.fill()}
 }

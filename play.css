@@ -127,3 +127,17 @@ body.inMenu #bruise{display:none}
 #touch button,#touch #pad{z-index:4;touch-action:none}
 #touch #dropButton{background:#ffda52!important;color:#182932!important}
 .walking #dropButton{visibility:hidden}
+#lobby .inputs3{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));margin:14px 0}
+.inputs3 input{min-width:0;padding:12px;color:white;border-radius:10px;border:1px solid #52717b;background:#112f3b;font:inherit;user-select:text}
+.inputs3 input::placeholder{color:#c0ccd0}
+#online3{white-space:pre-line;line-height:1.85;font-variant-numeric:tabular-nums}
+#status3,#boss3,#throw3{pointer-events:none;position:fixed;z-index:5;transform:translate(-50%,-50%);left:50%;top:21%;padding:7px 12px;font-size:13px;color:#ffdd86;background:#092334db;border-radius:18px;text-align:center}
+#throw3{font-size:48px;background:none}
+#boss3{background:#9b3025;color:white;white-space:nowrap}
+#flight3{position:fixed;right:18px;bottom:28px;display:flex;gap:6px;z-index:4}
+#flight3 button{position:static;width:auto;padding:0 12px;height:36px;font-size:13px}
+#flight3 button[aria-pressed=true]{background:#ffcf67;color:#112735}
+.inMenu :is(#flight3,#status3,#boss3,#throw3),.walking #flight3{display:none}
+#lobby .actions small{display:block;font-size:12px;margin-top:6px;color:#c3d9e0;font-weight:500}
+@media(pointer:coarse),(max-width:900px){#flight3{bottom:151px;right:15px}#status3{top:25%;max-width:54%;font-size:11px}}
+@media(max-height:480px){#flight3{bottom:12px;right:180px}#status3{top:35%}}
