@@ -157,5 +157,43 @@ const voiceClips=[
 
 voiceLines.push(...["¡Tinto caliente, a la orden!","¡Seis doble, compadre! ¡Te cerré!","¡Erda, me cagó la ficha, carajo!","¡Empanadas, empanadas calienticas!","¡Súbete, que te llevo al parque!","¡Nojoda, casi me voy de jeta!","¡Mira, ahí viene! ¡La estoy grabando!","¡Qué vaina, se cagó en la cámara!","¡Corre, métete bajo el techo!","¡Bájate, que te tengo tu chancleta!","¡Te voy a dar con la escoba, carajo!","¡Ajá, otra vez tú, paloma fregona!"])
 for(let i=0;i<12;i++)voiceClips.push([9,i*4,3.94])
-voiceLines.push(...["¡Nojoda! ¡Acabo de lavar el carro y viene este hijo de puta a ensuciarme el parabrisas otra vez!","¡Joa, gallo! ¡Esa hijueputa paloma sí sigue inquieta!","¡Erda, compae! ¡Me cagó el vidrio esa malparida!","¡Otra vez tú! ¿Qué mondá tienes contra mi carro?","¡Nojoda, ni he salido del lavadero y ya me cagó el carro!","¡Joa! ¡Prende el limpiabrisas, que no veo un carajo!","¡Ay, paloma hijueputa! ¡Con tanto techo y me escogiste a mí!","¡Ajá! ¿Y ahora quién me limpia esta vaina, malparida?"])
-voiceClips.push([10,0,7.68],[10,8.1,4.85],[10,13.3,4.9],[10,18.46,5.43],[11,3.03,4.61],[11,8.04,4.95],[11,13.29,4.89],[11,18.5,5.39])
+voiceLines.push(...["¡Nojoda! ¡Acabo de lavar el carro y ya viene esta hijueputa a cagarme el carro!","¡Joa, gallo! ¡Esa hijueputa paloma sí sigue inquieta!","¡Erda, compae! ¡Me cagó el vidrio esa malparida!","¡Otra vez tú! ¿Qué mondá tienes contra mi carro?","¡Nojoda, ni he salido del lavadero y ya me cagó el carro!","¡Joa! ¡Prende el limpiabrisas, que no veo un carajo!","¡Ay, paloma hijueputa! ¡Con tanto techo y me escogiste a mí!","¡Ajá! ¿Y ahora quién me limpia esta vaina, malparida?"])
+voiceClips.push([10,0,5.99],[10,8.1,4.85],[10,13.3,4.9],[10,18.46,5.43],[11,3.03,4.61],[11,8.04,4.95],[11,13.29,4.89],[11,18.5,5.39])
+
+// Exclusive voices for instruments, partners, dancers, market calls and vendor hits.
+voiceLines.push(
+ '¡Nojoda, me cagó la tambora y ahora suena mojá!',
+ '¡Eche, esa mierda cayó a tiempo con el redoble!',
+ '¡Me tapó el pito de la flauta, carajo!',
+ '¡Manda huevo, me cagó la trompeta por el embudo!',
+ '¡Nojoda, me pegó las teclas del acordeón!',
+ '¡Qué mondá, yo sacudo el guache y ella me sacude a mí!',
+ '¡Erda, me bautizó el sombrero en plena vuelta!',
+ '¡Nojoda, yo vine a bailar, no a recoger mierda!',
+ '¡Joa, me cagó justo cuando saqué a la pelá!',
+ '¡Esa hijueputa también quiere salir en la comparsa!',
+ '¡Paren la banda, que me cayó un solo de mierda!',
+ '¡Eche, esa paloma sí tiene ritmo pa’ cagar!',
+ '¡Nojoda, estrené la pollera y ya me la pintó!',
+ '¡Ay, mierda, se me apagaron las velas!',
+ '¡Eche, me puso una flor blanca de pura cagá!',
+ '¡Erda, levanté la falda y me llenó el encaje!',
+ '¡Malparida, me dañaste la vuelta de la cumbia!',
+ '¡Ay, que alguien me preste el pañuelo del parejo!',
+ '¡La yuca, la yuca blandita pa’l sancocho!',
+ '¡Mango biche con sal y limón, a la orden!',
+ '¡Aguacate madurito pa’ hoy, casera!',
+ '¡Lleve el plátano verde pa’ los patacones!',
+ '¡Bollo de maíz, calientico el bollo!',
+ '¡Coco frío, agua de coco bien helada!',
+ '¡Nojoda, esa yuca ya venía pelá!',
+ '¡Eche, al mango le eché sal, no mierda!',
+ '¡Carajo, me dañó el aguacate más bonito!',
+ '¡Erda, ahora quién me compra ese plátano!',
+ '¡Menos mal que el bollo está envuelto, nojoda!',
+ '¡Paloma hijueputa, me cagaste la neverita!'
+)
+for(let track=12;track<=16;track++)for(let k=0;k<6;k++){
+ const lead=track===12?.32:.08
+ voiceClips.push([track,k*5+lead,4.59-lead])
+}

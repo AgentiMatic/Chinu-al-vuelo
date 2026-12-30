@@ -57,6 +57,9 @@ function groundCover(g,mask,cx,cz,radius,{gravel,grass,stone,brick}){
   let inner=new Path2D();inner.arc(x,z,r-1.6,0,pi*2)
   line(inner,.15,'#dfccb0',paved)
  }
+ // Low circular lawn in front of the sign, with an exposed aggregate border.
+ const lawn=new Path2D();lawn.ellipse(.35,5.55,6.15,3.1,0,0,pi*2)
+ fill(lawn,grass,turf);line(lawn,.72,stone,paved);line(lawn,.13,'#ede6d8',paved)
  path([[-4,-39],[-7,-87]],24)
  path([[17,-41],[17,-83]],5)
  path([[10,-60],[31,-60]],4)

@@ -2,6 +2,7 @@ function barrio(save,net){
  const street=[],crumbs=[],flock=[],pools=[],pipes=[],water=[],stores=[],signals=[]
  let hint='',attack=null,call=4,peck=0,perch=null,landing=0
  const lady=crowd.all[3],vendors=[crowd.all[5],crowd.all[15]],players=crowd.all.slice(25,29)
+ const market=crowd.all.filter(a=>a.product)
  const ribbon=cyl(0x21d2cc,0,.155,-.784,.515,.087,.54,bird.children[0])
  const nest=group();nest.position.set(0,riseAt(0,0)+5.96,-.83)
  for(let j=0;j<3;j++){
@@ -92,7 +93,7 @@ function barrio(save,net){
   $('throw3').hidden=true
   for(let v of crumbs)v.cool=0
   for(let a of crowd.all){a.returning=false;a.film=a.cover=a.sweep=0;a.boss=a.vendor=a.domino=false;a.comment=a.riding=0}
-  for(let a of vendors)a.vendor=true
+  for(let a of [...vendors,...market])a.vendor=true
   players.forEach((a,i)=>{a.domino=true;a.wait=1e6;a.u=-17+cos(i*pi/2)*1.06;a.v=17+sin(i*pi/2)*1.06})
   lady.long=true
   for(let m of motos.fleet){m.passenger=null;m.stop=0;m.nextPickup=8+m.id%17}
@@ -104,7 +105,8 @@ function barrio(save,net){
   if(legend){lady.throwAt=t+delay*.55;if(!voices.speaking)voices.say(85,lady,'La patrona')}
  }
  function react(a){
-  let witness=crowd.near.find(b=>b!==a&&!b.partner&&!b.domino&&Math.hypot(a.u-b.u,a.v-b.v)<7)
+  if(a.product)return
+  let witness=crowd.near.find(b=>b!==a&&!b.vendor&&!b.fiesta&&!b.partner&&!b.domino&&Math.hypot(a.u-b.u,a.v-b.v)<7)
   if(witness){witness.film=t+4;witness.comment=t+2.3;witness.turn=Math.atan2(p.x-witness.u,p.z-witness.v)}
   if(a.long&&!a.domino&&a.id%2===0)a.sweep=t+7
   else if(!a.domino){
@@ -162,8 +164,14 @@ function barrio(save,net){
   }
   for(let a of crowd.near)if(a.comment&&a.comment<t&&!voices.speaking){a.comment=0;if(a.film>t)voices.say(82,a,'Vecina');else if(a.cover>t)voices.say(84,a,'Vecina')}
   vendors.forEach((a,i)=>{street[i].position.set(a.u+.89,riseAt(a.u,a.v),a.v)})
-  if(t>call&&!voices.speaking&&!world.fall){
-   const a=[...vendors,...players].find(a=>Math.hypot(a.u-p.x,a.v-p.z,p.y-1)<12)
+  if(t>call&&!voices.speaking&&!world.fall&&!play.plus.parade.preview){
+   const seller=market.filter(a=>t-a.lastCall>28&&t-a.lastCry>7&&!a.partner&&Math.hypot(a.u-p.x,a.v-p.z,p.y-1)<18)
+    .sort((a,b)=>Math.hypot(a.u-p.x,a.v-p.z)-Math.hypot(b.u-p.x,b.v-p.z))[0]
+   if(seller){
+    voices.say(114+seller.stock,seller,seller.product)
+    seller.lastCall=t;seller.wait=2.7;call=t+10
+   }
+   const a=!seller&&[...vendors,...players].find(a=>Math.hypot(a.u-p.x,a.v-p.z,p.y-1)<12)
    if(a){voices.say(a.domino?77:a===vendors[0]?76:79,a,a.domino?'Dominó':'En la plaza');call=t+17}
   }
   for(let a of crumbs){
@@ -204,7 +212,7 @@ function barrio(save,net){
    if(m.passenger&&t>=m.until){if(m.passenger.riding===m.until){m.passenger.riding=0;m.passenger.u=m.x;m.passenger.v=m.z;m.passenger.returning=true}m.passenger=null;m.nextPickup=t+16}
    if(!motos.near.includes(m))continue
    if(t>=m.nextPickup&&!m.passenger&&!m.hold){
-    const a=crowd.near.find(a=>!a.domino&&!a.vendor&&!a.boss&&!a.riding&&!a.partner&&Math.hypot(a.u-m.x,a.v-m.z)<4.5)
+    const a=crowd.near.find(a=>!a.fiesta&&!a.domino&&!a.vendor&&!a.boss&&!a.riding&&!a.partner&&Math.hypot(a.u-m.x,a.v-m.z)<4.5)
     if(a){a.riding=t+9;m.passenger=a;m.until=t+9;m.stop=1.4
      if(!voices.speaking&&Math.hypot(m.x-p.x,m.z-p.z,p.y)<11)voices.say(80,m,'Mototaxi')}
     m.nextPickup=t+6

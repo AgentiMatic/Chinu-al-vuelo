@@ -236,6 +236,7 @@ function roadCars(){
    let stop=c.hold>0
    if(close){
     near.push(c)
+    if(play.plus.parade.blocked(c))stop=true
     const ahead=(q,l,w)=>{
      const x=q.x-c.x,z=q.z-c.z,d=x*c.a+z*c.b
      return d>0&&d<l&&Math.abs(z*c.a-x*c.b)<w

@@ -3,7 +3,28 @@ for(const [name,points,surface,kind] of survey.roads){
  const [x,z]=points[0],end=points.at(-1)
  let r=roads.find(r=>Math.hypot(r[2][0][0]-x,r[2][0][1]-z)<.75&&Math.hypot(r[2].at(-1)[0]-end[0],r[2].at(-1)[1]-end[1])<.75)
  if(!r){
-  if(points.some(q=>Math.max(...q.map(Math.abs))>1040)||['path','footway','steps','cycleway'].includes(kind))continue
+  if(['path','footway','steps','cycleway'].includes(kind))continue
+  // Keep each continuous in-bounds portion, including crossings with both ends outside.
+  if(points.some(q=>Math.max(...q.map(Math.abs))>1040)){
+   let run
+   for(let i=1;i<points.length;i++){
+    const [x,z]=points[i-1],dx=points[i][0]-x,dz=points[i][1]-z
+    let lo=0,hi=1
+    for(const [v,d] of [[x,dx],[z,dz]]){
+     if(!d){if(Math.abs(v)>1040)hi=-1;continue}
+     const a=(-1040-v)/d,b=(1040-v)/d
+     lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))
+    }
+    if(hi<=lo){run=null;continue}
+    if(!run||lo>0){
+     run=[[x+lo*dx,z+lo*dz]]
+     roads.push([name,kind==='service'?4:kind==='trunk'?9:6,run,surface])
+    }
+    run.push([x+hi*dx,z+hi*dz])
+    if(hi<1)run=null
+   }
+   continue
+  }
   r=[name,kind==='service'?4:6,points];roads.push(r)
  }
  r[2]=points;r[3]=surface

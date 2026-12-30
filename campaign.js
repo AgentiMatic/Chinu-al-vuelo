@@ -43,7 +43,7 @@ function campaign(){
  const exports3=()=>plus.clips.ready||plus.clips.busy?'<div class="pair">'+btn('share','Compartir clip')+btn('download','Guardar video')+'</div>':''
  function modes(){
   const cards=[['survive','Que no te tumben','Aguanta 90 s entre gavilanes, perros y chancletas.'],['night','Sereno de medianoche','Acierta a cinco peatones en la oscuridad.'],['boss','La patrona del parque','Acierta tres veces a la señora marcada y esquiva su chancleta.']]
-  sheet('modes','Retos de la sabana','<p>'+plus.progress()+'</p><div class="actions">'+cards.map(([a,h,d])=>btn(a,'<span>'+h+'<small>'+d+'</small></span>'+icon('arrow'))).join('')+'</div><p>Gana 50 monedas por reto. Encadena aciertos en seis segundos para multiplicar puntos.</p>'+exports3())
+  sheet('modes','Retos de la sabana','<p>'+plus.progress()+'</p><div class="actions">'+cards.map(([a,h,d])=>btn(a,'<span>'+h+'<small>'+d+'</small></span>'+icon('arrow'))).join('')+'</div><p>Gana 50 monedas por reto. Encadena aciertos en seis segundos para multiplicar puntos.</p>'+btn('fiesta','♫ Ver desfile ahora')+'<p>En vuelo, busca la nota musical en el mapa cada 90 a 120 segundos.</p>'+exports3())
  }
  function loft(){
   sheet('loft','El palomar','<p>Tu nido está sobre la estatua de las abarcas. Cada nivel admite una compañera más.</p><div class="actions">'+btn('nest','Nido '+save.nest+'/3 · Mejorar por 25 ◉','',save.nest>=3||save.coins<25)+btn('crew','Banda '+save.crew+'/'+save.nest+' · Reclutar por 15 ◉','',save.crew>=save.nest||save.coins<15)+'<p>Cinta del cuello</p><div class="pair">'+plus.styles.map((s,i)=>btn('tone'+i,s,i===save.ribbon?'gold':'')).join('')+'</div></div>')
@@ -142,7 +142,7 @@ function campaign(){
   if(a==='loft')return loft()
   if(a==='nest'||a==='crew'){plus.buy(a);return loft()}
   if(/^tone[0-3]$/.test(a)){plus.customize(+a[4]);return loft()}
-  if(['survive','night','boss'].includes(a))return start(0,a)
+  if(['survive','night','boss','fiesta'].includes(a))return start(0,a)
   if(a==='climate'||a==='quality'){if(a==='quality')world.detail();else world.change();pause();return}
   if(a==='replay'){resume();world.startReplay();return}
   if(a.startsWith('pick'))brief(+a.slice(4))
@@ -261,6 +261,7 @@ function campaign(){
   el.style.transform='translate(-50%,-50%) rotate('+(f*960)+'deg) scale('+(f+.6)+')'
  }
  function drawMap(g){
+  plus.parade.map(g)
   if(!run.level||!target||run.done)return
   g.beginPath();g.arc(target.x,target.z,7,0,2*pi);g.fillStyle='#ffce3c';g.fill();g.lineWidth=2;g.strokeStyle='#243039';g.stroke()
  }
