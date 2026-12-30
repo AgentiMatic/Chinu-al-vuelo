@@ -45,7 +45,7 @@ const voices=(()=>{
   const event=current={actor,queue,release,until:t+Math.max(2.15,length+.15)}
   $('speech').setAttribute?.('data-speaker',label)
   $('speech').textContent=voiceLines[id];$('speech').hidden=false
-  if(!ctx||!tracks[track])return
+  if(track===null||!ctx||!tracks[track])return
   const now=performance.now()
   tracks[track].then(buffer=>{
    if(!buffer||current!==event||performance.now()-now>600||ctx.state!=='running')return

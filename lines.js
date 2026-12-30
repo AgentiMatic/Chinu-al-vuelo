@@ -197,3 +197,8 @@ for(let track=12;track<=16;track++)for(let k=0;k<6;k++){
  const lead=track===12?.32:.08
  voiceClips.push([track,k*5+lead,4.59-lead])
 }
+
+// Text-only reply. The queue uses the third field for reading time.
+const saltReply=voiceLines.length
+voiceLines.push('¡Sí, cómpralos en sal y te lo mamas!')
+voiceClips.push([null,0,3.4])

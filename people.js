@@ -53,7 +53,9 @@ function pedestrians(){
   if(!b||t-a.lastAside<6){voices.say(id,a);return}
   // Keep the two speakers distinct even if the pedestrians share a voice.
   const other=voiceOf(b)===track?track^2:voiceOf(b)
-  const queue=[[reactions[other][1](),b,b.long?'Vecina':'Vecino'],[reactions[track][2](),a,'Respuesta']]
+  const tease=reactions[other][1]()
+  const reply=/eso es plata/i.test(voiceLines[tease])?saltReply:reactions[track][2]()
+  const queue=[[tease,b,b.long?'Vecina':'Vecino'],[reply,a,'Respuesta']]
   voices.say(id,a,'',queue,()=>{a.partner=b.partner=null})
   a.partner=b;b.partner=a
   b.lastAside=a.lastAside=t

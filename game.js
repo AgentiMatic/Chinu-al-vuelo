@@ -33,7 +33,7 @@ for(let [name,w,pts] of roads)for(let i=1;i<pts.length;i++){
 const {terrain,blocks,layers,geo,crowns,sprite,el:facades,roofs,mango,trees}=town()
 shopDetails()
 const churchShell=parish()
-const poles=utilities()
+const poles=utilities(),lamps=streetLamps(poles)
 for(let [geo,all] of batch){
  let chunks={}
  for(let pair of all){let e=pair[0].elements,k=Math.floor(e[12]/100)+','+Math.floor(e[14]/100);(chunks[k]??=[]).push(pair)}
@@ -46,7 +46,7 @@ const shadow=cyl(0x2f3737,0,0,0,1.7,.025,1.2,S);shadow.material.transparent=true
 let keys={},jx=0,jy=0,yaw=0,speed=0,t=0,hit=0,count=0,last=-1,p=bird.position,drops=[],spots=[],timer
 function note(s){$('msg').textContent=s;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,2300)}
 let walking=false,firstPerson=false,pitch=0,drag=null
-const street=streets(),weather=atmosphere()
+const street=streets(lamps),weather=atmosphere()
 let horizon=true,view=1
 $('look').setAttribute('aria-pressed','true')
 $('look').onclick=()=>{
