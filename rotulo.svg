@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 215">
+<title>Chinú al vuelo</title>
+<defs>
+<path id="letters" d="M108 76H75V64Q75 55 65 55T54 67V109Q54 120 65 120T75 110V99H108V113Q108 146 64 146Q20 146 20 112V63Q20 29 65 29Q108 29 108 62Z
+M119 31H153V72H177V31H211V144H177V100H153V144H119Z
+M223 31H258V144H223Z
+M270 31H302L333 85V31H365V144H333L302 90V144H270Z
+M377 31H411V108Q411 119 423 119T435 108V31H469V111Q469 146 423 146T377 111Z M407 23L427 3H466L437 23Z"/>
+<path id="script" d="M141 154C133 141 108 165 117 172Q124 178 144 151Q127 192 164 151C207 105 176 111 159 154C148 187 176 168 187 156
+M203 151Q196 199 231 147Q228 162 245 154M250 149C228 187 252 174 267 149C250 188 282 164 288 159C319 138 281 143 281 166C281 189 327 147 338 125C347 101 299 166 319 172Q325 175 342 155C317 193 374 163 356 149C342 141 343 174 394 149"/>
+</defs>
+<g transform="translate(15 3) skewX(-6) rotate(-2 245 90)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#letters" y="7" fill="#092b3b" stroke="#092b3b" stroke-width="10"/>
+<use href="#letters" fill="#fff9e6" stroke="#092b3b" stroke-width="8" paint-order="stroke"/>
+<g fill="none" transform="translate(0 9) rotate(-3 245 150)">
+<use href="#script" stroke="#092b3b" stroke-width="18"/>
+<use href="#script" stroke="#ffbf32" stroke-width="9"/>
+<path d="M101 197Q218 169 385 187Q270 185 101 197" fill="#ffbf32" stroke="#092b3b" stroke-width="3"/>
+</g></g></svg>

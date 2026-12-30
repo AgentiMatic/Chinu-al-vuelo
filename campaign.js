@@ -1,6 +1,10 @@
 function campaign(){
  const lobby=$('lobby'),panel=$('mission'),guide=$('guide'),alert=$('alerta')
  const icons={
+  tune:'M3 6h4m4 0h10M3 18h4m4 0h10M3 12h10m4 0h4M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  target:'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 0v4h4',
+  loft:'M2 11 12 3l10 8M5 10v11h14V10m-10 11v-6a3 3 0 0 1 6 0v6',
+  people:'M11 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M1 20a6 6 0 0 1 12 0M15 4a4 4 0 0 1 0 8m1 2q6 0 6 6',
   wing:'M3 19 17 5M9 16l-5 1 1-5 8-8a5 5 0 0 1 7 7l-4 4h-5l2 2-4 1',
   flag:'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',
   trophy:'M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v6m-5 1h10',
@@ -53,16 +57,18 @@ function campaign(){
   plus.net.board()
  }
  function options(){
-  sheet('options','Controles y sonido','<p>G permite planear. Desciende en marcha para entrar en picada. Pulsa P cerca de un cable, árbol o techo para posarte. Busca comida a pie en el parque.</p><p>Con mando estándar, usa la palanca izquierda y los gatillos para volar. A dispara, B apunta, X planea, Y cambia a pie y Start pausa.</p><div class="actions">'+btn('sound','Música y ambiente · '+(save.music===false?'No':'Sí'))+btn('auto','Resolución automática · '+(plus.auto?'Sí':'No'))+btn('install','Instalar el juego')+'</div><p id="pwaInfo"></p>')
+  sheet('options','Controles y sonido','<p>G permite planear. Desciende en marcha para entrar en picada. Pulsa P cerca de un cable, árbol o techo para posarte. Busca comida a pie en el parque.</p><p>Con mando estándar, usa la palanca izquierda y los gatillos para volar. A dispara, B apunta, X planea, Y cambia a pie y Start pausa.</p><div class="actions">'+btn('sound','Música y ambiente · '+(save.music===false?'No':'Sí'))+btn('auto','Resolución automática · '+(plus.auto?'Sí':'No'))+btn('install','Instalar el juego')+'</div><p id="pwaInfo"></p>'+voices.controls()+local())
  }
  function home(){
   plus.leave();plus.reset()
   paused=active=false;ending=false;finishAt=0;threat=null;stun=0;run=newRun(0);target=null
   reset();$('report').hidden=true;$('data').setAttribute('aria-expanded','false')
-  show('home','<div class="homebox"><div><div class="eyebrow">Córdoba · Colombia · 3.0</div><h1>Chinú<span>al vuelo</span></h1></div><div class="actions">'+
-   btn('levels',icon('flag')+'Campaña<span class="push">'+save.stars.filter(Boolean).length+' / 10</span>'+icon('arrow'),'gold')+
-   btn('free',icon('wing')+'Vuelo libre<span class="push"></span>'+icon('arrow'))+
-   '<div class="pair">'+btn('birds',icon('bird')+'Palomas')+btn('awards',icon('trophy')+'Logros')+'</div><div class="pair">'+btn('modes','Retos')+btn('loft','Palomar')+btn('online','Salas y ranking')+btn('options','Ajustes')+'</div>'+exports3()+voices.controls()+local()+'</div></div>')
+  show('home','<div class="plazaMenu"><div class="plazaTop"><span>Chinú · Córdoba</span>'+btn('options',icon('tune')+'Ajustes')+'</div>'+
+   '<h1><img src="rotulo.svg" alt="Chinú al vuelo" width="500" height="215"></h1>'+
+   '<div class="plazaPlay"><div class="takeoff">'+btn('levels',icon('flag')+'Campaña <span>'+save.stars.filter(Boolean).length+'/10</span>','gold')+
+   btn('free',icon('wing')+'Vuelo libre')+'</div><div class="hangar">'+
+   btn('birds',icon('bird')+'Palomas')+btn('modes',icon('target')+'Retos')+btn('online',icon('people')+'Salas')+
+   btn('loft',icon('loft')+'Palomar')+btn('awards',icon('trophy')+'Logros')+'</div>'+exports3()+'</div></div>')
  }
  function levels(){
   sheet('levels','Campaña','<div class="cards">'+challenges.map(([name,,goal],i)=>{
