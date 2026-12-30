@@ -141,3 +141,51 @@ body.inMenu #bruise{display:none}
 #lobby .actions small{display:block;font-size:12px;margin-top:6px;color:#c3d9e0;font-weight:500}
 @media(pointer:coarse),(max-width:900px){#flight3{bottom:151px;right:15px}#status3{top:25%;max-width:54%;font-size:11px}}
 @media(max-height:480px){#flight3{bottom:12px;right:180px}#status3{top:35%}}
+
+/* Plaza principal */
+#lobby.home{display:block;padding:0;background:linear-gradient(#06304a61,transparent 32%,transparent 57%,#061e2e9c 76%,#051b28 100%)}
+#lobby.home[hidden]{display:none}
+.plazaMenu{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 3vw max(32px,5vh);gap:24px}
+.plazaTop{position:absolute;top:max(16px,3vh);left:3vw;right:3vw;display:flex;align-items:center;justify-content:space-between;text-shadow:0 2px 5px #092938}
+.plazaTop>span{font:850 12px system-ui;letter-spacing:2px;text-transform:uppercase}
+#lobby.home .plazaTop button{padding:10px 15px;font-size:14px;border-radius:30px;background:#092b3be8;gap:8px}
+#lobby.home h1{margin:0;width:min(65vw,49vh,520px);transform:rotate(-2deg);filter:drop-shadow(0 5px 8px #08243433)}
+.plazaMenu h1 img{display:block;width:100%;height:auto}
+.plazaPlay{width:min(100%,570px)}
+.takeoff,.hangar{display:flex;align-items:stretch;justify-content:center}
+.takeoff{gap:14px;margin-bottom:18px}
+#lobby.home .takeoff button{flex:1;justify-content:center;white-space:nowrap;font:850 clamp(16px,2.6vh,24px) system-ui;letter-spacing:-.5px;padding:16px 6px;gap:10px;border-radius:15px;border:2px solid #082c3e;color:#fff;background:#0d5262;box-shadow:0 5px #062435,inset 0 2px #ffffff39}
+#lobby.home .takeoff .gold{color:#102c36;background:#ffc744;box-shadow:0 5px #ad5819,inset 0 2px #fff2ba}
+.takeoff span{font-size:.64em;border-left:1px solid #102c3655;padding-left:10px;letter-spacing:0}
+#lobby.home .hangar button{flex:1;flex-direction:column;justify-content:center;border:0;background:none;gap:5px;font-size:14px;padding:8px 0;text-shadow:0 1px 4px #092331}
+#lobby.home .hangar svg{width:24px;height:24px}
+#lobby.home .hangar button:hover{color:#ffd067}
+#lobby.home .takeoff button:hover,#lobby.home .plazaTop button:hover{filter:brightness(1.12)}
+#lobby.home .takeoff button:active{transform:translateY(3px)}
+@media(max-width:740px){
+ .plazaMenu{padding-top:70px;padding-bottom:max(38px,env(safe-area-inset-bottom))}
+ #lobby.home h1{width:min(81vw,40vh)}
+ .plazaTop>span{font-size:10px;letter-spacing:1.5px}
+ #lobby.home .plazaTop button{font-size:12px;padding:8px 12px}
+ .takeoff{gap:8px;margin-bottom:14px}
+ #lobby.home .takeoff button{font-size:clamp(14px,4.15vw,19px);gap:6px;padding:14px 3px}
+ #lobby.home .takeoff svg{width:18px}
+ .takeoff span{padding-left:5px}
+ #lobby.home .hangar button{font-size:12px}
+}
+@media(max-height:560px){
+ .plazaMenu{padding:6px 3vw 21px}
+ #lobby.home h1{width:min(38vw,44vh)}
+ .plazaTop{top:8px}
+ .plazaTop>span{font-size:10px;letter-spacing:1px}
+ #lobby.home .plazaTop button{font-size:12px;padding:6px 10px}
+ .takeoff{margin-bottom:7px}
+ #lobby.home .takeoff button{padding:7px 3px;font-size:15px}
+ #lobby.home .hangar button{flex-direction:row;font-size:12px;padding:5px 0}
+ #lobby.home .hangar svg{width:17px;height:17px}
+ .plazaPlay{max-width:490px}
+}
+@media(max-height:560px) and (max-width:570px){
+ .plazaTop>span,#lobby.home .hangar svg{display:none}
+ .plazaTop{justify-content:flex-end}
+}

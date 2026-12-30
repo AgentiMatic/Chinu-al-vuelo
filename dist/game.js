@@ -304,6 +304,13 @@ if(launchView){
  C.position.lerp(new T.Vector3(-.15-.52*radius,3.35+.09*(radius-8),5.5+.854*radius),blend)
  lookTarget.lerp(new T.Vector3(-.15,2.32,5.5),blend)
 }
+if(play.menu){
+ // Keep the complete sign between the title and the flight controls.
+ const radius=Math.max(12.1,11.6/C.aspect)
+ const angle=.21+.035*sin(t*.24)
+ C.position.set(.15-radius*sin(angle),3.25,5.5+radius*cos(angle))
+ lookTarget.set(.15,1.92,5.5)
+}
 C.lookAt(lookTarget)
 if(walking){
  if(firstPerson){

@@ -91,7 +91,8 @@ function barrio(save,net){
  function reset(){
   attack=perch=null;hint='';call=4;peck=0;style()
   $('throw3').hidden=true
-  for(let v of crumbs)v.cool=0
+  for(let v of crumbs){v.cool=0;v.o.visible=false}
+  for(let o of street)o.visible=false
   for(let a of crowd.all){a.returning=false;a.film=a.cover=a.sweep=0;a.boss=a.vendor=a.domino=false;a.comment=a.riding=0}
   for(let a of [...vendors,...market])a.vendor=true
   players.forEach((a,i)=>{a.domino=true;a.wait=1e6;a.u=-17+cos(i*pi/2)*1.06;a.v=17+sin(i*pi/2)*1.06})
@@ -163,7 +164,7 @@ function barrio(save,net){
    }
   }
   for(let a of crowd.near)if(a.comment&&a.comment<t&&!voices.speaking){a.comment=0;if(a.film>t)voices.say(82,a,'Vecina');else if(a.cover>t)voices.say(84,a,'Vecina')}
-  vendors.forEach((a,i)=>{street[i].position.set(a.u+.89,riseAt(a.u,a.v),a.v)})
+  vendors.forEach((a,i)=>{street[i].visible=true;street[i].position.set(a.u+.89,riseAt(a.u,a.v),a.v)})
   if(t>call&&!voices.speaking&&!world.fall&&!play.plus.parade.preview){
    const seller=market.filter(a=>t-a.lastCall>28&&t-a.lastCry>7&&!a.partner&&Math.hypot(a.u-p.x,a.v-p.z,p.y-1)<18)
     .sort((a,b)=>Math.hypot(a.u-p.x,a.v-p.z)-Math.hypot(b.u-p.x,b.v-p.z))[0]
@@ -224,6 +225,7 @@ function barrio(save,net){
   }
  }
  function paint(g,project,h){
+  if(play.menu)return
   function dot(x,z,y,r,color,text){
    let [u,v,d]=project(x,z,y);if(d<1||d>65)return
    g.fillStyle=color;g.beginPath();g.arc(u,v,h*r/d,0,2*pi);g.fill()
