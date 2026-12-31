@@ -41,6 +41,29 @@ for(let [geo,all] of batch){
 }batch.clear()
 const landmark=monument(),{shoe,home,pedestal}=landmark
 let launchView=1
+const chaseCam={heading:0,back:0,pace:0,vertical:0}
+const lookTarget=new T.Vector3(),launchEye=new T.Vector3(),launchCenter=new T.Vector3(-.15,2.32,5.5)
+function followBird(dt){
+ const cam=chaseCam
+ const turn=yaw-cam.heading
+ cam.heading+=Math.atan2(sin(turn),cos(turn))*(1-Math.exp(-12*dt))
+ cam.pace+=(Math.min(1,Math.abs(speed)/38)-cam.pace)*(1-Math.exp(-4*dt))
+ cam.vertical+=(Math.max(-1,Math.min(1,climb/11))-cam.vertical)*(1-Math.exp(-6*dt))
+ view+=(+horizon-view)*(1-Math.exp(-6*dt))
+ const sx=sin(cam.heading),sz=-cos(cam.heading)
+ const portrait=Math.max(0,Math.min(1,(1-C.aspect)*2))
+ const desired=7.1+portrait*2.6+cam.pace*2.1+(1-view)*2
+ const slope=.73-.43*view-.09*cam.vertical*view
+ // Pull in immediately at walls, ease back out only after the path clears.
+ let clear=desired
+ for(let i=.55;i<desired+.35;i+=.4){
+  if(ground(p.x-sx*i,p.z-sz*i)+.28>p.y+slope*i){clear=Math.max(.45,i-.42);break}
+ }
+ cam.back=cam.back?Math.min(clear,cam.back+(desired-cam.back)*(1-Math.exp(-5*dt))):clear
+ C.position.set(p.x-sx*cam.back,p.y+slope*cam.back,p.z-sz*cam.back)
+ const lead=4+cam.pace*2
+ lookTarget.set(p.x+sx*lead,p.y+view*(.65+.47*cam.vertical)-(1-view)*.8,p.z+sz*lead)
+}
 const {bird,pose}=paloma()
 const shadow=cyl(0x2f3737,0,0,0,1.7,.025,1.2,S);shadow.material.transparent=true;shadow.material.opacity=.36
 let keys={},jx=0,jy=0,yaw=0,speed=0,t=0,hit=0,count=0,last=-1,p=bird.position,drops=[],spots=[],timer
@@ -82,11 +105,20 @@ function showHealth(){
  $('lifeText').textContent=(health.healing&&hp<100?'+ ':'')+hp
  $('health').setAttribute('aria-label','Vida '+hp+' de 100')
 }
-function reset(){world.reset();pose(0,true,false,0);climb=bank=flap=0;motos.reset();cars.reset();wallContact=null;health.reset();showHealth();$('bruise').hidden=true;crowd.clear();if(walking)streetMode();p.set(home.x,home.y,home.z);yaw=home.yaw;launchView=view=1;horizon=true;$('look').setAttribute('aria-pressed','true');speed=jx=jy=pitch=0;drag=null;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=pedestal;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
+function reset(){world.reset();pose(0,true,false,0);climb=bank=flap=0;motos.reset();cars.reset();wallContact=null;health.reset();showHealth();$('bruise').hidden=true;crowd.clear();if(walking)streetMode();p.set(home.x,home.y,home.z);yaw=home.yaw;chaseCam.heading=yaw;chaseCam.back=chaseCam.pace=chaseCam.vertical=0;launchView=view=1;horizon=true;$('look').setAttribute('aria-pressed','true');speed=jx=jy=pitch=0;drag=null;keys={};hit=0;shoe.rotation.z=0;shoe.position.y=pedestal;count=0;for(let m of [...drops,...spots]){S.remove(m);m.material.dispose()};drops=[];spots=[]}
 reset();$('reset').onclick=()=>{reset();$('reset').blur()}
+function reloading(){return t-last+1e-9<play.breed.reload}
+let shownCharge=-1
+function showCharge(){
+ const fill=reloading()?Math.floor(100*(t-last)/play.breed.reload):100
+ if(fill===shownCharge)return
+ shownCharge=fill
+ $('dropButton').style.setProperty('--charge',fill+'%')
+ $('dropMeter').value=fill
+}
 function fire(){
- if(walking||world.fall||world.replay||health.delay||play.blocked()||t-last<(play.variant===3?.20:.35))return
- last=t
+ if(walking||world.fall||world.replay||health.delay||play.blocked()||reloading())return
+ last=t;showCharge()
  // A perched bird releases behind its tail, clear of the supporting ledge.
  const perched=p.y-ground(p.x,p.z)<.82
  let x=p.x,z=p.z
@@ -95,6 +127,7 @@ function fire(){
   if(ground(u,v)<p.y-.3){x=u;z=v;break}
  }
  const m=ball(0xfffbea,x,p.y-(perched?.08:.42),z,.48,.75,.48,S)
+ m.gravity=play.breed.gravity
  m.v=perched?-1.4:0
  m.vx=sin(yaw)*(speed*.72-(perched?1.35:0))
  m.vz=-cos(yaw)*(speed*.72-(perched?1.35:0))
@@ -207,7 +240,7 @@ yaw+=bank*dt*1.96/(1+Math.abs(speed)*.013)
 let target=(controller.y||0)*22+jy*(jy>.85?34:22)+(keys.w?keys.shift?42:22:0)-(keys.s?12:0)
 if(play.plus.gliding)target=Math.max(target,Math.min(36,Math.max(10,speed*.975)))
 if(!walking&&up<0&&target>0&&p.y>4)target+=Math.min(12,-climb*.9)
-if(play.variant===2&&!walking)target*=1.25
+if(!walking)target*=play.breed.flight
 if(walking){
  const pace=keys.shift||jy>.88?5.5:1.85
  target=pace*Math.max(-.75,Math.min(1,(controller.y||0)+jy+(keys.w?1:0)-(keys.s?1:0)))
@@ -217,7 +250,7 @@ if(!walking&&health.delay)target*=.28
 if(!walking)target*=world.power
 if(world.fall)target=0
 speed+=(target-speed)*(1-Math.exp(-dt*(walking?7:target*speed<0?6:target===0?3.8:2.65)))
-climb+=((up*11*(play.variant===1?1.35:1)*world.power)-climb)*(1-Math.exp(-dt*8))
+climb+=((up*11*play.breed.lift*world.power)-climb)*(1-Math.exp(-dt*8))
 let dx=sin(yaw),dz=-cos(yaw)
 // Sweep the flight path so a fast bird cannot skip a narrow vehicle in one frame.
 let moved=0,travel=speed*dt,steps=Math.max(1,Math.ceil(Math.abs(travel)/.35))
@@ -259,6 +292,7 @@ flap+=dt*(11+Math.max(0,climb)*.7+Math.abs(speed)*.08)
 pose(flap,land,play.plus.gliding||speed>12&&!up,bank,moved,dt)
 crowd.update(dt)
 if(keys[" "]||controller.drop)fire()
+showCharge()
 for(let m of drops.slice()){let oldY=m.position.y,oldX=m.position.x,oldZ=m.position.z
  let vx=m.vx+world.wind,vz=m.vz
  let q=m.position,f=0
@@ -266,11 +300,11 @@ for(let m of drops.slice()){let oldY=m.position.y,oldX=m.position.x,oldZ=m.posit
  let flight=dt
  for(let j=1;j<=slices;j++){
   const u=dt*j/slices
-  q.set(oldX+vx*u,oldY-m.v*u-15.5*u*u,oldZ+vz*u)
+  q.set(oldX+vx*u,oldY-m.v*u-.5*m.gravity*u*u,oldZ+vz*u)
   f=ground(q.x,q.z)
   if(q.y<=f+.25){flight=u;break}
  }
- m.v+=dt*31
+ m.v+=dt*m.gravity
  const end=q.clone()
  function cross(y){
   let k=Math.max(0,Math.min(1,(oldY-y)/Math.max(.00001,oldY-end.y)))
@@ -291,18 +325,13 @@ if(Math.hypot(q.x,q.z)<3.5){hit=3;note('¡Se fue la abarca! 🩴')}
 q.y=f+.16;m.scale.set(1.85*m.size,.1,1.55*m.size);spots.push(m);drops.splice(drops.indexOf(m),1);if(spots.length>35){let old=spots.shift();S.remove(old);old.material.dispose()}}}
 if(hit>0){hit=Math.max(0,hit-dt);shoe.rotation.z=Math.min(1,(3-hit)*2,hit*2)*1.48;shoe.position.y=pedestal+Math.sin(shoe.rotation.z)*2}
 
-let dist=C.aspect<.8?14:9.2
-view+=(+horizon-view)*Math.min(1,dt*5)
-let follow=.67-.42*view
-for(let i=1.6;i<dist;i+=.55)if(ground(p.x-dx*i,p.z-dz*i)>p.y+follow*i){dist=Math.max(2,i-.6);break}
-C.position.set(p.x-dx*dist,p.y+dist*follow,p.z-dz*dist)
-const lookTarget=new T.Vector3(p.x+dx*5,p.y-.55+1.65*view,p.z+dz*5)
+followBird(dt)
 if(launchView){
- if(walking||crowd.aim||!horizon||Math.abs(p.x-home.x)+Math.abs(p.z-home.z)>18)launchView=0
- else if(launchView<1||turn||up||speed||world.fall)launchView=Math.max(0,launchView-dt*1.8)
+ if(walking||crowd.aim||Math.abs(p.x-home.x)+Math.abs(p.z-home.z)>18)launchView=0
+ else if(!horizon||launchView<1||turn||up||speed||world.fall)launchView=Math.max(0,launchView-dt*1.8)
  const radius=Math.max(9,12.4/C.aspect),blend=launchView*launchView*(3-2*launchView)
- C.position.lerp(new T.Vector3(-.15-.52*radius,3.35+.09*(radius-8),5.5+.854*radius),blend)
- lookTarget.lerp(new T.Vector3(-.15,2.32,5.5),blend)
+ C.position.lerp(launchEye.set(-.15-.52*radius,3.35+.09*(radius-8),5.5+.854*radius),blend)
+ lookTarget.lerp(launchCenter,blend)
 }
 if(play.menu){
  // Keep the complete sign between the title and the flight controls.

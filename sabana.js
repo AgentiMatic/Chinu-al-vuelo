@@ -363,7 +363,7 @@ function sabana(){
   }
  }
  function aim(height=1.82){
-  const seconds=Math.sqrt(Math.max(0,2*(p.y-.42-height)/31))
+  const seconds=dropTime(p.y-.42-height,play.breed.gravity)
   return {x:p.x+(speed*.72*sin(yaw)+wind)*seconds,z:p.z-speed*.72*cos(yaw)*seconds,seconds}
  }
  return {animalSound:fauna.sound,eat(){food=Math.min(100,food+20)},get rain(){return rain},aim,tick,hud,map,soft,paint,reset,hit,strike,tumble,view,trouble,startReplay,replayFrame,settings,change,detail,

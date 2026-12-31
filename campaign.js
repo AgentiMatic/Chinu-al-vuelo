@@ -18,6 +18,7 @@ function campaign(){
  try{let data=JSON.parse(localStorage.getItem(key));if(data?.stars?.length===10&&data?.records?.length===10&&Array.isArray(data.owned))Object.assign(save,data)}catch{storage=false}
  function write(){try{localStorage.setItem(key,JSON.stringify(save));storage=true}catch{storage=false}}
  let run=newRun(0),page='',active=false,paused=false,levelPick=1,finishAt=0,ending=false,threat=null,nextThrow=0,stun=0,dirty=0,now=0
+ if(!breeds[save.bird]||!save.owned.includes(save.bird))save.bird=0
  let selected=save.bird,targets=[],target=null,ready=false
  const achievements=()=>[
   ['Debut en el parque','Primer acierto a un peatón',save.hits>=1],
@@ -81,10 +82,12 @@ function campaign(){
   sheet('brief',challenges[n-1][0],'<div class="eyebrow">Nivel '+n+' de 10</div><p>'+challenges[n-1][1]+'</p><p class="sub">'+hints[n-1]+'</p><p class="sub">Una estrella por completar el reto, dos con al menos 60 % de precisión y tres con 100 %. Cada victoria da monedas.</p><div class="actions">'+btn('start','Empezar nivel '+n+icon('arrow'),'gold')+'</div>','levels',true)
  }
  function birds(){
-  sheet('birds','Tus palomas','<div class="cards">'+breeds.map(([name,skill,cost,col],i)=>{
+  sheet('birds','Tus palomas','<div class="cards">'+breeds.map(({name,skill,cost,col,reload,gravity},i)=>{
    let owned=save.owned.includes(i)
-   return btn('bird'+i,'<span class="swatch" style="--sw:'+col+'">'+icon('bird')+'</span><span>'+name+'<small>'+skill+'</small><small class="coin">'+(save.bird===i?'Equipada':owned?'Equipar':'Desbloquear · ◉ '+cost)+'</small></span>','card'+(i===save.bird?' current':''),!owned&&cost>save.coins)
-  }).join('')+'</div><p>Gana monedas en campaña. Puedes repetir niveles para conseguir más.</p>')
+   const seconds=n=>n.toFixed(2).replace('.',',')+' s'
+   const stats='Recarga '+seconds(reload)+' · Caída de 10 m en '+seconds(dropTime(10,gravity))
+   return btn('bird'+i,'<span class="swatch" style="--sw:'+col+'">'+icon('bird')+'</span><span>'+name+'<small>'+skill+'</small><small>'+stats+'</small><small class="coin">'+(save.bird===i?'Equipada':owned?'Equipar':'Desbloquear · ◉ '+cost)+'</small></span>','card'+(i===save.bird?' current':''),!owned&&cost>save.coins)
+  }).join('')+'</div><p>Mantén pulsado Cagar para repetir al terminar cada recarga. Gana monedas en campaña.</p>')
  }
  function awards(){
   const list=achievements().concat([[save.secret?'Lluvia sabanera':'¿¿¿',save.secret?'Combo de cinco':'Logro secreto',save.secret],['Nido lleno','Recluta tres palomas',save.crew>=3]])
@@ -98,7 +101,7 @@ function campaign(){
    const orig=m.userData.baseColors??=c.array.slice()
    for(let k=0;k<c.count;k++){
     let i=k*3,y=orig[i]*.3+orig[i+1]*.5+orig[i+2]*.2
-    let tone=selected===1?[1.65,.73,.32]:selected===2?[.36,.66,.96]:[1.06,1.06,1.02]
+    const tone=breeds[selected].tone
     for(let j=0;j<3;j++)c.array[i+j]=selected?Math.min(1,(selected===3?Math.pow(y,.48)*1.38:y)*tone[j]):orig[i+j]
    }
    c.needsUpdate=true
@@ -107,7 +110,7 @@ function campaign(){
  function resume(){voices.unlock();plus.unlock();stop();page='';paused=false;now=performance.now();lobby.hidden=true;document.body.classList.remove('inMenu');document.activeElement?.blur?.()}
  function start(n,kind=n?"campaign":"free"){
   reset();plus.reset(kind);equip();run=newRun(n);active=true;finishAt=0;ending=false;threat=null;stun=nextThrow=0;target=null
-  alert.hidden=true;panel.hidden=guide.hidden=true;last=-1;ready=false;$('msg').hidden=true;next=0
+  alert.hidden=true;panel.hidden=guide.hidden=true;last=-Infinity;ready=false;$('msg').hidden=true;next=0
   $('report').hidden=true;$('data').setAttribute('aria-expanded','false')
   $('reset').setAttribute('aria-label',n?'Reiniciar nivel':'Volver al parque')
   resume();display()
@@ -153,8 +156,8 @@ function campaign(){
   if(a==='replay'){resume();world.startReplay();return}
   if(a.startsWith('pick'))brief(+a.slice(4))
   else if(/^bird\d$/.test(a)){
-   let n=+a.slice(4)
-   if(!save.owned.includes(n)){if(save.coins<breeds[n][2])return;save.coins-=breeds[n][2];save.owned.push(n)}
+   let n=+a.slice(4);if(!breeds[n])return
+   if(!save.owned.includes(n)){if(save.coins<breeds[n].cost)return;save.coins-=breeds[n].cost;save.owned.push(n)}
    save.bird=n;write();equip();birds()
   }else ({free:()=>start(0),start:()=>start(levelPick),again:()=>start(run.level,plus.mode),resume,pause,awards,levels,home,birds})[a]?.()
  }
@@ -235,7 +238,7 @@ function campaign(){
   let hint=idx===5&&p.y<=30?'Sube a 31 m':idx===4?'Mototaxi':idx===7?'Abarca':idx===3?'Sombrero':'Peatón'
   let actionable=idx===7?range<3.5:idx===4?(target.driver?motos.contains(target.driver,aim.x-target.x,aim.z-target.z):!!taxiAt(aim)&&!run.taxis.has(taxiAt(aim))):range<.64
   ready=actionable&&p.y>2.2&&!(idx===5&&p.y<=30)
-  guide.innerHTML='<span style="transform:rotate('+dir+'rad)">↑</span>'+hint+' · '+(actionable&&p.y>2.2&&!(idx===5&&p.y<=30)?'¡Ahora!':range.toFixed(1)+' m')
+  guide.innerHTML='<span style="transform:rotate('+dir+'rad)">↑</span>'+hint+' · '+(ready?(reloading()?'Recargando':'¡Ahora!'):range.toFixed(1)+' m')
  }
  function tick(ms){
   if(page)return
@@ -272,5 +275,5 @@ function campaign(){
   g.beginPath();g.arc(target.x,target.z,7,0,2*pi);g.fillStyle='#ffce3c';g.fill();g.lineWidth=2;g.strokeStyle='#243039';g.stroke()
  }
  home()
- return {plus,sync(ms){now=ms},crash,get vulnerable(){return active&&!ending&&!page},escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
+ return {plus,sync(ms){now=ms},crash,get vulnerable(){return active&&!ending&&!page},escape,tick,land,drawMap,project,ready:()=>ready,blocked:()=>!!page||ending||run.elapsed<stun,shot:()=>run.shots++,get frozen(){return !!page&&page!=='home'},get menu(){return !!page},get playing(){return active},get variant(){return selected},get breed(){return breeds[selected]},get level(){return run.level},get threat(){return threat},get elapsed(){return run.elapsed}}
 }

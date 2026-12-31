@@ -125,7 +125,10 @@ body.inMenu #bruise{display:none}
 @media(prefers-reduced-motion:reduce){#hawkArc i{animation:none}}
 
 #touch button,#touch #pad{z-index:4;touch-action:none}
-#touch #dropButton{background:#ffda52!important;color:#182932!important}
+#touch #dropButton{background:radial-gradient(closest-side,#ffda52 84%,transparent 86%),conic-gradient(#fff6bc var(--charge,100%),#314650 0)!important;color:#182932!important}
+#dropMeter{width:55px;height:7px;vertical-align:middle;accent-color:#ffda52;border:0;border-radius:5px;overflow:hidden;background:#47606c}
+#dropMeter::-webkit-progress-bar{background:#47606c}
+#dropMeter::-webkit-progress-value{background:#ffda52}
 .walking #dropButton{visibility:hidden}
 #lobby .inputs3{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));margin:14px 0}
 .inputs3 input{min-width:0;padding:12px;color:white;border-radius:10px;border:1px solid #52717b;background:#112f3b;font:inherit;user-select:text}

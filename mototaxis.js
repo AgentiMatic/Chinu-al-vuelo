@@ -88,7 +88,7 @@ function mototaxis(){
   voices.say(id,m,'Mototaxista')
  }
  function lead(m){
-  const eta=Math.sqrt(Math.max(0,p.y-2.58)*2/31)
+  const eta=world.aim(2.16).seconds
   return sample(m.route,m.s+Math.max(0,eta-m.hold)*m.pace*(m.chasing?1.55:1))
  }
  reset()
