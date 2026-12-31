@@ -277,11 +277,11 @@ function pedestrians(){
    let h=Math.max(5.6,p.y),offset=h*.25
    C.position.set(p.x-offset*sin(yaw),h,p.z+offset*cos(yaw))
    const goal=world.aim();C.lookAt(goal.x,Math.min(1.82,h-1),goal.z)
-   let eta=Math.sqrt(Math.max(0,2*(p.y-2.24)/31))
+   const eta=goal.seconds,loading=reloading()
    let onTarget=play.level?play.ready():near.some(a=>Math.hypot(a.u-goal.x,a.v-goal.z)<.64&&p.y>2.2)
    const carReady=!play.level&&p.y>2.2&&cars.aim()
-   reticle.classList.toggle('ready',onTarget||carReady)
-   reticle.dataset.label=p.y<2.2?'Sube un poco':carReady?'¡Carro!':onTarget?'¡Ahora!':eta.toFixed(1)+' s'
+   reticle.classList.toggle('ready',!loading&&(onTarget||carReady))
+   reticle.dataset.label=p.y<2.2?'Sube un poco':loading?'Recargando':carReady?'¡Carro!':onTarget?'¡Ahora!':eta.toFixed(1)+' s'
   }
   C.updateMatrixWorld()
  }

@@ -1,7 +1,7 @@
 const fs=require('fs'),T=require('three'),assert=require('node:assert')
 global.DOMMatrix=class{scale(){return this}}
 global.Path2D=class{constructor(){return new Proxy({},{get:()=>()=>{}})}}
-const ui=new Proxy({getContext:()=>new Proxy({canvas:{width:512},createPattern:()=>({setTransform(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})}),style:{},classList:{toggle(){},add(){},remove(){}}},{get:(obj,k)=>obj[k]||(()=>{})})
+const ui=new Proxy({getContext:()=>new Proxy({canvas:{width:512},createPattern:()=>({setTransform(){}}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]||(()=>{})}),style:{setProperty(k,v){this[k]=v}},classList:{toggle(){},add(){},remove(){}}},{get:(obj,k)=>obj[k]||(()=>{})})
 const lobby={},dropButton={dataset:{k:'drop'},setPointerCapture(){},blur(){}}
 global.THREE=T;global.window=global;global.location={href:'https://localhost/'}
 global.document={addEventListener(){},location,body:ui,getElementById:id=>id==='lobby'?lobby:ui,createElement:()=>ui,querySelectorAll:()=>[dropButton]}
@@ -14,7 +14,7 @@ require(process.cwd()+'/dist/kit.js')
 for(let N of ['RGBELoader','KTX2Loader','GLTFLoader'])GeoKit[N].prototype.load=()=>{}
 let code=fs.readFileSync('dist/index.html','utf8').split('<script src="').slice(1).map(q=>q.split('"')[0]).filter(f=>!['kit.js','three.js'].includes(f)).map(n=>fs.readFileSync('dist/'+n,'utf8')).join('\n')
 const R={isWebGLRenderer:true,extensions:{has:()=>true},capabilities:{isWebGL2:true},shadowMap:{},domElement:{},getDrawingBufferSize:v=>v.set(800,450),setRenderTarget(){},render(s,c){s.updateMatrixWorld()}}
-const test=new Function('mock',code.replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {advance(seconds){t+=seconds},voiceLines,blocks,street,surveyedCount,bird,pose,shots:()=>({drops,spots,count}),layers,riseAt,shops,world,motos,voices,health,solid,cars,crowns,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
+const test=new Function('mock',code.replace('coins:0,owned:[0]','coins:500,owned:[0]').replace('R=renderer()','R=mock').replace('onresize=resize;resize()','')+';return {advance(seconds){t+=seconds},voiceLines,blocks,street,surveyedCount,bird,pose,shots:()=>({drops,spots,count}),layers,riseAt,shops,world,motos,voices,health,solid,cars,crowns,launch(){p.set(0,10,24);speed=42;yaw=0;keys={w:true,shift:true}},play,S,C,p,city,crowd,fire,ground,streetMode,keys,frame,reset}')(R)
 setImmediate(()=>{
  console.log(test.city.traffic.length,test.S.children.length,test.crowd.all.length)
  assert.equal(test.city.traffic.length,1609)
@@ -261,5 +261,32 @@ setImmediate(()=>{
  console.log('Three challenge modes and timed attacks OK')
  console.log('Tap on C and space in flight OK')
  console.log('Pickup, five stars, slipper, fall and replay OK')
+ test.play.escape();click('home')
+ const intervals=new Set(),gravity=new Set()
+ for(let i=0;i<6;i++){
+  click('birds');click('bird'+i)
+  assert(lobby.innerHTML.includes('Recarga'))
+  click('home');click('free')
+  const profile=test.play.breed
+  assert.equal(test.play.variant,i)
+  intervals.add(profile.reload);gravity.add(profile.gravity)
+  test.p.set(0,25,24)
+  const eta=test.world.aim(1.82).seconds
+  test.fire()
+  const shot=test.shots().drops[0]
+  assert(Math.abs(shot.position.y-.5*shot.gravity*eta**2-1.82)<1e-6)
+  assert.equal(ui.style['--charge'],'0%')
+  test.advance(profile.reload-.001)
+  for(let j=0;j<20;j++){
+   dropButton.onpointerdown(tap);dropButton.onpointerup(tap)
+   global.onkeydown(space);global.onkeyup(space)
+  }
+  assert.equal(test.shots().count,1)
+  test.advance(.001);test.fire()
+  assert.equal(test.shots().count,2)
+  test.play.escape();click('home')
+ }
+ assert.equal(intervals.size,6);assert.equal(gravity.size,6)
+ console.log('Six profiles, cooldown boundaries, touch/keyboard spam and predicted impact OK')
  console.log('Scene, crash recovery and moving taxi impact OK')
 })
